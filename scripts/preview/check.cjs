@@ -71,9 +71,16 @@ async function run(){
   await settle();
   see('Recent walks');
   see('3.84 km');
+  const recent = root.nodes.find(el=>el.tagName==='BUTTON' && el.textContent.includes('3.84 km'));
+  assert.equal(recent.style.flexDirection, 'row', 'Recent walks must retain their native row layout');
+  assert(!root.textContent.includes('undefined'), 'All walk times must be formatted');
   await tap('3.84 km');see('Walk details');
   await tap('Done');await tap('See all');see('Your saved walks');
   await tap('Records');see('LIFETIME DISTANCE');see('Best week');
+  for (const label of ['Farthest walk', 'Most steps', 'Milestones']) {
+    const row = root.nodes.find(el=>el.tagName==='BUTTON' && el.textContent.includes(label));
+    assert.equal(row.style.flexDirection, 'row', label + ' must retain its native row layout');
+  }
   await tap('Farthest walk');see('Walk details');await tap('Done');
   await tap('Milestones');see('162 earned');
   await tap('Lifetime');await tap('Total distance');see('Locked');

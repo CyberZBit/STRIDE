@@ -74,7 +74,10 @@ export const Router = React.createContext(null);
 const useRouter = () => React.useContext(Router);
 function Link({children,href}) {
   const router = useRouter();
-  return React.cloneElement(children, {onPress:()=>router.push(href)});
+  // Expo Router's native Slot merges style objects. A callback style cannot
+  // survive that merge. Match this behavior so the preview exposes lost styles.
+  return React.cloneElement(children, {onPress:()=>router.push(href),
+    style: Object.assign({}, children.props.style)});
 }
 function Tabs({children,screenOptions}) {
   const router = useRouter();

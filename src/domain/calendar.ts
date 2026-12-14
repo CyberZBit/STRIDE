@@ -19,6 +19,27 @@ const sessionDate = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 
+// Keep date and time formatting separate. Some iOS Intl builds omit the time
+// fields from formatToParts when a month name and clock fields are combined.
+const walkDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone, day: 'numeric', month: 'short',
+});
+const walkTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+export function formatWalkLabel(timestamp: number) {
+  const parts = walkDate.formatToParts(timestamp);
+  const start = walkTime.format(timestamp);
+  const hour = Number(start.match(/\d{1,2}/)?.[0]);
+  return {
+    day: parts.find(part => part.type === 'day')?.value ?? '',
+    month: (parts.find(part => part.type === 'month')?.value ?? '').toUpperCase(),
+    start,
+    time: hour < 5 || hour >= 22 ? 'Night' : hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening',
+  };
+}
+
 function civilTime(timestamp: number) {
   const parts = clock.formatToParts(timestamp);
   const number = (type: Intl.DateTimeFormatPartTypes) =>

@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { readCompletedSessions } from '../../db/queries';
@@ -24,6 +24,7 @@ type Metric = keyof typeof metrics;
 type Period = 'session' | 'day' | 'week';
 
 function Bests({ period, data, unit }: { period: Period; data: Highlight; unit: DistanceUnit }) {
+  const router = useRouter();
   const keys: Metric[] = period === 'session' ? ['distance', 'steps', 'duration', 'average', 'peak'] : ['distance', 'steps'];
   return (
     <View style={styles.section}>
@@ -42,16 +43,16 @@ function Bests({ period, data, unit }: { period: Period; data: Highlight; unit: 
               <Text style={styles.label}>{key === 'distance' && period !== 'session' ? 'Most distance' : label}</Text>
               <Text style={styles.date}>{period === 'week' ? 'Week of ' : ''}{date.format(best.date)}</Text>
             </View>
-            <Text style={styles.value}>{formatted}</Text>
+            <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatted}</Text>
             {id ? <Icon name="chevron" size={12} /> : null}
           </>
         );
         return id ? (
-          <Link key={key} href={{ pathname: '/walk/[id]', params: { id } }} asChild>
-            <Pressable accessibilityRole="link" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <Pressable key={key} accessibilityRole="link"
+              onPress={() => router.push({ pathname: '/walk/[id]', params: { id } })}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
               {content}
             </Pressable>
-          </Link>
         ) : <View key={key} style={styles.row}>{content}</View>;
       })}
     </View>
@@ -59,6 +60,7 @@ function Bests({ period, data, unit }: { period: Period; data: Highlight; unit: 
 }
 
 export default function Records() {
+  const router = useRouter();
   const { unit } = usePreferences();
   const result = useFocusedQuery(readCompletedSessions);
   const stats = useMemo(() => result.status === 'loaded' ? {
@@ -82,8 +84,8 @@ export default function Records() {
               {totals.steps !== null ? `   ·   ${formatSteps(totals.steps)} recorded steps` : ''}
             </Text>
           </View>
-          <Link href="/milestones" asChild>
-            <Pressable accessibilityRole="link" style={({ pressed }) => [styles.awards, pressed && styles.pressed]}>
+            <Pressable accessibilityRole="link" onPress={() => router.push('/milestones')}
+              style={({ pressed }) => [styles.awards, pressed && styles.pressed]}>
               <View style={styles.medal}><Icon name="medal" size={28} color={colors.accent} /></View>
               <View style={styles.progress}>
                 <View style={styles.heading}>
@@ -94,7 +96,6 @@ export default function Records() {
               </View>
               <Icon name="chevron" size={14} />
             </Pressable>
-          </Link>
           {totals.walks === 0 ?
             <EmptyState icon="records" title="No personal bests yet" description="Finish a walk to set your first record." /> :
             (['session', 'day', 'week'] as const).map(period =>
@@ -120,8 +121,8 @@ const styles = StyleSheet.create({
   section: { gap: 5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 12 },
   pressed: { opacity: 0.6 },
-  copy: { flex: 1, gap: 3 },
+  copy: { flex: 1, minWidth: 0, gap: 3 },
   label: { fontFamily: fonts.emphasis, fontSize: 16, color: colors.text },
   date: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
-  value: { fontFamily: fonts.emphasis, fontSize: 17, color: colors.text },
+  value: { flexShrink: 1, maxWidth: '45%', textAlign: 'right', fontFamily: fonts.emphasis, fontSize: 17, color: colors.text },
 });

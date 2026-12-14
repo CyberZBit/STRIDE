@@ -1,9 +1,9 @@
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { readWalkingOverview } from '../../db/queries';
-import { formatHomeDate, getWalkingPeriods } from '../../domain/calendar';
+import { formatHomeDate, formatWalkLabel, getWalkingPeriods } from '../../domain/calendar';
 import { formatDuration, formatDistance } from '../../domain/units';
 import { usePreferences } from '../../state/preferences';
 import { useFocusedQuery } from '../../state/useFocusedQuery';
@@ -11,20 +11,6 @@ import { useWalkSession } from '../../state/walkSession';
 import { Icon } from '../../ui/Icon';
 import { Page, SectionHeading } from '../../ui/layout';
 import { colors, fonts } from '../../ui/theme';
-
-const dateParts = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short',
-  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-
-function walkLabel(timestamp: number) {
-  const parts = dateParts.formatToParts(timestamp);
-  const part = (key: string) => parts.find(field => field.type === key)?.value;
-  const hour = Number(part('hour'));
-  const time = hour < 5 || hour >= 22 ? 'Night' : hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
-  return { day: part('day'), month: part('month')?.toUpperCase(), time,
-    start: `${part('hour')}:${part('minute')}` };
-}
 
 export default function Home() {
   const { unit } = usePreferences();
@@ -111,33 +97,31 @@ export default function Home() {
       <View>
         <View style={styles.header}>
           <SectionHeading>Recent walks</SectionHeading>
-          <Link href="/history" asChild>
-            <Pressable accessibilityRole="link" style={styles.all}>
+            <Pressable accessibilityRole="link" onPress={() => router.push('/history')} style={styles.all}>
               <Text style={styles.link}>See all</Text>
               <Icon name="arrow" color={colors.accent} size={14} />
             </Pressable>
-          </Link>
         </View>
         {overview.status === 'error' ? <Text style={styles.error}>Could not read your walks.</Text> : null}
         {overview.status === 'loading' ? <Text style={styles.note}>Loading walks…</Text> : null}
         {data?.recent.length === 0 ? <Text style={styles.note}>Your first walk will appear here when you finish it.</Text> : null}
         {data?.recent.map(session => {
-          const label = walkLabel(session.started_at);
+          const label = formatWalkLabel(session.started_at);
           return (
-            <Link key={session.id} href={{ pathname: '/walk/[id]', params: { id: session.id } }} asChild>
-              <Pressable accessibilityRole="link" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <Pressable key={session.id} accessibilityRole="link"
+                onPress={() => router.push({ pathname: '/walk/[id]', params: { id: session.id } })}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                 <View style={styles.stamp}>
                   <Text style={styles.month}>{label.month}</Text>
                   <Text style={styles.day}>{label.day}</Text>
                 </View>
                 <View style={styles.copy}>
-                  <Text style={styles.label}>{label.time} walk</Text>
+                  <Text style={styles.label} numberOfLines={1}>{label.time} walk</Text>
                   <Text style={styles.note}>{label.start}  ·  {formatDuration(session.elapsed_duration)}</Text>
                 </View>
-                <Text style={styles.distance}>{formatDistance(session.walking_distance_meters, unit)} {unit}</Text>
+                <Text style={styles.distance} numberOfLines={1}>{formatDistance(session.walking_distance_meters, unit)} {unit}</Text>
                 <Icon name="chevron" size={13} />
               </Pressable>
-            </Link>
           );
         })}
       </View>
@@ -178,7 +162,7 @@ const styles = StyleSheet.create({
     borderRadius: 12, backgroundColor: colors.surface },
   month: { fontFamily: fonts.emphasis, fontSize: 10, letterSpacing: 0.7, color: colors.accent },
   day: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.text },
-  copy: { flex: 1, gap: 3 },
+  copy: { flex: 1, minWidth: 0, gap: 3 },
   label: { fontFamily: fonts.emphasis, fontSize: 15, color: colors.text },
   distance: { fontFamily: fonts.emphasis, fontSize: 16, color: colors.text },
   note: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.muted },

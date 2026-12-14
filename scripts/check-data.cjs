@@ -12,7 +12,22 @@ const { migrateDatabase } = require('../src/db/migrate');
 const { readWalkingOverview, readCompletedSessions } = require('../src/db/queries');
 const { recordHighlights } = require('../src/domain/records');
 const { exportSnapshot, importSnapshot } = require('../src/db/backups');
-const { getWalkingPeriods } = require('../src/domain/calendar');
+const OriginalDateTimeFormat = Intl.DateTimeFormat;
+// Reproduce the iOS formatter that omits time parts with named-month dates.
+Intl.DateTimeFormat = function(locale, options) {
+  const formatter = new OriginalDateTimeFormat(locale, options);
+  if (options?.month === 'short' && options?.hour) {
+    const originalParts = formatter.formatToParts.bind(formatter);
+    formatter.formatToParts = timestamp => originalParts(timestamp)
+      .filter(part => part.type !== 'hour' && part.type !== 'minute');
+  }
+  return formatter;
+};
+const { getWalkingPeriods, formatWalkLabel } = require('../src/domain/calendar');
+assert.equal(formatWalkLabel(Date.parse('2026-12-13T17:04:00Z')).start, '18:04');
+assert.equal(formatWalkLabel(Date.parse('2026-12-13T17:04:00Z')).time, 'Evening');
+assert.equal(formatWalkLabel(Date.parse('2026-07-13T04:05:00Z')).start, '06:05');
+assert.equal(formatWalkLabel(Date.parse('2026-07-13T04:05:00Z')).time, 'Morning');
 
 const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'stride-test-'));
 const snapshot = path.join(dir,'sample.sqlite');
