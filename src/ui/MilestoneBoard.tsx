@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { milestoneGroups, type calculateMilestones, type MilestoneGroup } from '../domain/milestones';
 import { formatDistance, formatSteps, type DistanceUnit } from '../domain/units';
 import { Icon } from './Icon';
-import { ChoiceControl, Panel } from './layout';
+import { Panel } from './layout';
 import { colors, fonts } from './theme';
 
 type Milestones = ReturnType<typeof calculateMilestones>;
@@ -29,7 +29,7 @@ function formatGoal(value: number, unit: Goal['unit'], distanceUnit: DistanceUni
   return `${formatSteps(value)} ${unit}${value === 1 ? '' : 's'}`;
 }
 
-function ProgressBar({ value, total }: { value: number; total: number }) {
+export function ProgressBar({ value, total }: { value: number; total: number }) {
   const percent = Math.min(100, Math.floor(value / total * 100));
   return (
     <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }} style={styles.track}>
@@ -38,60 +38,60 @@ function ProgressBar({ value, total }: { value: number; total: number }) {
   );
 }
 
-function GoalCard({ goal, unit }: { goal: Goal; unit: DistanceUnit }) {
+function GoalRow({ goal, unit }: { goal: Goal; unit: DistanceUnit }) {
   const [expanded, setExpanded] = useState(false);
   const next = goal.targets.find(target => goal.progress < target);
-  const unlocked = goal.targets.filter(target => goal.progress >= target).length;
   return (
-    <Panel>
-      <View style={styles.card}>
+    <View style={styles.goal}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)} style={styles.toggle}>
         <View style={styles.row}>
           <Text style={styles.title}>{goal.label}</Text>
-          <Text style={styles.count}>{unlocked}/{goal.targets.length}</Text>
+          <Icon name={expanded ? 'down' : 'chevron'} size={12} />
         </View>
-        {next === undefined ? <Text style={styles.unlocked}>All tiers unlocked</Text> : (
+        {next === undefined ? <Text style={styles.unlocked}>All targets reached</Text> : (
           <>
-            <Text style={styles.detail}>
-              {formatGoal(goal.progress, goal.unit, unit)} toward {formatGoal(next, goal.unit, unit)}
-            </Text>
+            <Text style={styles.detail}>{formatGoal(goal.progress, goal.unit, unit)} of {formatGoal(next, goal.unit, unit)}</Text>
             <ProgressBar value={goal.progress} total={next} />
           </>
         )}
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
-          accessibilityLabel={`${expanded ? 'Hide' : 'Show'} tiers for ${goal.label}`}
-          onPress={() => setExpanded(value => !value)} style={styles.toggle}>
-          <Text style={styles.toggleLabel}>{expanded ? 'Hide tiers' : 'Show tiers'}</Text>
-        </Pressable>
-        {expanded ? goal.targets.map(target => {
-          const achieved = goal.progress >= target;
-          return (
-            <View key={target} style={styles.tier}>
-              <Text style={styles.detail}>{formatGoal(target, goal.unit, unit)}</Text>
-              <Text style={achieved ? styles.unlocked : styles.detail}>{achieved ? 'Unlocked' : 'Locked'}</Text>
-            </View>
-          );
-        }) : null}
-      </View>
-    </Panel>
+      </Pressable>
+      {expanded ? goal.targets.map(target => (
+        <View key={target} style={styles.tier}>
+          <Text style={styles.detail}>{formatGoal(target, goal.unit, unit)}</Text>
+          {goal.progress >= target ? <Text style={styles.unlocked}>Earned</Text> : <Text style={styles.detail}>Locked</Text>}
+        </View>
+      )) : null}
+    </View>
   );
 }
 
 export function MilestoneBoard({ milestones, unit }: { milestones: Milestones; unit: DistanceUnit }) {
-  const [group, setGroup] = useState<MilestoneGroup>('lifetime');
+  const [group, setGroup] = useState<MilestoneGroup | null>(null);
   return (
     <View style={styles.board}>
-      <Panel>
-        <View style={styles.card}>
-          <View style={styles.row}>
-            <Icon name="records" color={colors.accent} size={26} />
-            <Text style={styles.hero}>{milestones.unlocked} of {milestones.total} unlocked</Text>
-          </View>
-          <ProgressBar value={milestones.unlocked} total={milestones.total} />
-        </View>
-      </Panel>
-      <ChoiceControl label="Milestone category" value={group} choices={milestoneGroups} onChange={setGroup} />
-      <Text style={styles.detail}>{groupDescriptions[group]}</Text>
-      {milestones.groups[group].map(goal => <GoalCard key={goal.label} goal={goal} unit={unit} />)}
+      <Text style={styles.hero}>{milestones.unlocked} of {milestones.total} earned</Text>
+      <ProgressBar value={milestones.unlocked} total={milestones.total} />
+      {milestoneGroups.map(({ label, value }) => {
+        const goals = milestones.groups[value];
+        const total = goals.reduce((sum, goal) => sum + goal.targets.length, 0);
+        const earned = goals.reduce((sum, goal) => sum + goal.targets.filter(t => t <= goal.progress).length, 0);
+        const open = group === value;
+        return (
+          <Panel key={value}>
+            <Pressable style={styles.card} accessibilityRole="button" accessibilityState={{ expanded: open }}
+              onPress={() => setGroup(open ? null : value)}>
+              <View style={styles.row}>
+                <Text style={styles.title}>{label}</Text>
+                <Text style={styles.count}>{earned} / {total}</Text>
+                <Icon name={open ? 'down' : 'chevron'} size={14} />
+              </View>
+              <Text style={styles.detail}>{groupDescriptions[value]}</Text>
+            </Pressable>
+            {open ? goals.map(goal => <GoalRow key={goal.label} goal={goal} unit={unit} />) : null}
+          </Panel>
+        );
+      })}
     </View>
   );
 }
@@ -101,13 +101,13 @@ const styles = StyleSheet.create({
   card: { gap: 8, padding: 15 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { flex: 1, color: colors.text, fontFamily: fonts.emphasis, fontSize: 16 },
-  hero: { flex: 1, color: colors.text, fontFamily: fonts.display, fontSize: 32 },
+  hero: { color: colors.text, fontFamily: fonts.display, fontSize: 32 },
   count: { color: colors.accent, fontFamily: fonts.emphasis, fontSize: 15 },
   detail: { color: colors.muted, fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
-  track: { height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.raised },
+  track: { height: 5, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.border },
   fill: { height: '100%', backgroundColor: colors.accent },
-  toggle: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  toggleLabel: { color: colors.accent, fontFamily: fonts.emphasis, fontSize: 14 },
+  goal: { paddingHorizontal: 15, borderTopWidth: 1, borderColor: colors.border },
+  toggle: { gap: 8, paddingVertical: 16 },
   tier: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 8,
     borderTopWidth: 1, borderColor: colors.border },
   unlocked: { color: colors.accent, fontFamily: fonts.emphasis, fontSize: 14, lineHeight: 20 },

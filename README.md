@@ -11,7 +11,8 @@ STRIDE is an iPhone walking tracker that saves walk routes and summaries in an o
 | `src/app/(tabs)/index.tsx` | Home dashboard, distance totals and walk controls |
 | `src/app/(tabs)/history.tsx` | Chronological session list with links to saved routes |
 | `src/app/walk/[id].tsx` | Finish summary, saved route and walk deletion |
-| `src/app/(tabs)/records.tsx` | Session, Day and Week record views |
+| `src/app/(tabs)/records.tsx` | Lifetime totals, dated personal bests and links to the winning walks |
+| `src/app/milestones.tsx` | Expandable milestone categories and targets |
 | `src/app/(tabs)/settings.tsx` | Distance units, storage information and app version |
 | `src/db/` | SQLite initialization, versioned migrations and queries |
 | `src/domain/` | Stockholm calendar boundaries and measurement formatting |
@@ -25,7 +26,7 @@ STRIDE is an iPhone walking tracker that saves walk routes and summaries in an o
 
 Expo SDK 58 pairs React Native 0.88 with React 19.3. Expo Router uses Expo Constants, Expo Linking, React Native Screens and Safe Area Context. Expo SQLite stores app data. Expo Dev Client supports testing native code on the device. Expo Status Bar, Expo Symbols and Expo Font provide the dark interface, native icons and bundled DM Sans and Barlow Condensed fonts. TypeScript and the React type definitions are development dependencies.
 
-Expo Location measures position during a walk. The map uses Apple's muted dark style and draws route overlays locally. Apple Maps loads the base map over the network. Session statistics and saved GPS points stay on the device.
+Expo Location measures position during a walk. The map uses Apple's muted dark style and draws route overlays locally. Apple Maps loads the base map over the network. Session statistics and saved GPS points stay on the device unless you choose an external backup folder.
 
 ## Install on Windows
 
@@ -40,6 +41,20 @@ npm.cmd run check:ios
 ```
 
 Use `npm.cmd ci` for clean installations from the checked-in lockfile. The iOS export checks JavaScript bundling on Windows. The GitHub Actions workflow compiles the native iOS app on a macOS runner.
+
+### Preview all screens on Windows
+
+Double-click **Preview-STRIDE.cmd** to generate and open `dist/STRIDE.html` in your browser. The HTML works offline. Run the launcher again after edits. For live reloading, run `npm.cmd run preview` and open [the local preview](http://127.0.0.1:4176/). Stop it with Ctrl+C. Neither option pushes code or starts a GitHub build.
+
+The preview loads the app's actual tab and detail components, fonts, formatting, walk state and records calculations. A browser adapter approximates native layouts, symbols, navigation, maps and sensors. The sample walks and simulated backups are in memory. Change the data selector to test older walks or an empty history. Resetting or reloading discards demo changes. Use `npm.cmd run check:preview` for React navigation, database and walk replay checks.
+
+### Optional backups on iPhone
+
+Under **Settings → Backups**, choose a private folder in Files, such as a dedicated folder in iCloud Drive. This immediately saves a standalone SQLite snapshot with walks, precise route coordinates and settings. There is no additional password. Files manages syncing. A successful local write does not confirm upload to iCloud.
+
+STRIDE checks on launch and when it returns to the foreground. If at least seven days have elapsed, it saves a new copy. **Back up now** also restarts that interval. After verifying a copy, STRIDE keeps the ten most recent files created by this installation in the selected folder. Renamed files and backups from other installations are untouched. Turning backups off leaves the files in place. If Files revokes permission, select the folder again.
+
+**Restore missing walks** accepts a trusted STRIDE SQLite backup from Files. It merges missing completed walks, GPS points and flags by session ID, leaving the current settings and existing walks unchanged. Verify folder selection, backup after relaunch, retention and restore on an iPhone before relying on cloud copies.
 
 ### Walk replay on Windows
 
@@ -85,7 +100,7 @@ Register the iPhone when prompted, install the finished development build from i
 npm.cmd start
 ```
 
-Open each tab, switch between all three record views, change kilometres to miles, confirm the dashboard uses miles, then relaunch the app and check that the setting persisted. A clean install should show zero walking distance and an empty history.
+Open each tab, tap a personal best and a milestone, change kilometres to miles, confirm the dashboard uses miles, then relaunch the app and check that the setting persisted. A clean install should show zero walking distance and an empty history.
 
 [Expo SDK compatibility](https://docs.expo.dev/versions/v58.0.0/) · [EAS development builds on iOS](https://docs.expo.dev/get-started/set-up-your-environment/?platform=ios&device=physical&mode=development-build) · [Apple Developer Program](https://developer.apple.com/programs/) · [EAS build allowance](https://docs.expo.dev/billing/plans/)
 

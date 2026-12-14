@@ -1,7 +1,8 @@
+import { Backups } from '../../ui/Backups';
 import Constants from 'expo-constants';
 import { StyleSheet, Text, View } from 'react-native';
 import { usePreferences } from '../../state/preferences';
-import { ChoiceControl, EmptyState, Page, PageHeader, Panel, SectionHeading } from '../../ui/layout';
+import { ChoiceControl, Page, PageHeader, Panel, SectionHeading } from '../../ui/layout';
 import { colors, fonts } from '../../ui/theme';
 
 const choices = [
@@ -29,8 +30,7 @@ export default function Settings() {
       </View>
 
       <View style={styles.section}>
-        <SectionHeading>Data</SectionHeading>
-        <EmptyState icon="shield" title="On-device storage" description="Your sessions are stored on this iPhone." />
+        <SectionHeading>Calendar</SectionHeading>
         <Panel>
           <View style={styles.info}>
             <Text style={styles.label}>Day and week boundaries</Text>
@@ -39,6 +39,7 @@ export default function Settings() {
         </Panel>
       </View>
 
+      <Backups />
       {version ? (
         <View style={styles.section}>
           <SectionHeading>About</SectionHeading>

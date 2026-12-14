@@ -9,6 +9,15 @@ const symbols = {
   calendar: 'calendar',
   walk: 'figure.walk',
   arrow: 'arrow.right',
+  chevron: 'chevron.right',
+  down: 'chevron.down',
+  medal: 'medal.fill',
+  distance: 'point.topleft.down.to.point.bottomright.curvepath',
+  steps: 'shoeprints.fill',
+  timer: 'stopwatch',
+  speed: 'speedometer',
+  check: 'checkmark.circle.fill',
+  cloud: 'icloud',
   shield: 'lock.shield',
 } as const satisfies Record<string, SymbolViewProps['name']>;
 

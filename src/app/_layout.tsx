@@ -1,3 +1,4 @@
+import { BackupProvider } from '../state/backups';
 import { BarlowCondensed_800ExtraBold } from '@expo-google-fonts/barlow-condensed/800ExtraBold';
 import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
 import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
@@ -49,7 +50,7 @@ export default function RootLayout() {
     <ThemeProvider value={theme}>
       <View style={styles.root}>
         <StatusBar style="light" />
-        {!fontsLoaded && !fontError ? <ScreenMessage>Opening STRIDE…</ScreenMessage> :
+        {!fontsLoaded && !fontError ? <ScreenMessage>Opening STRIDE.</ScreenMessage> :
           databaseFailed ? (
             <ScreenMessage action={
               <Pressable accessibilityRole="button" onPress={() => setDatabaseFailed(false)} style={styles.retry}>
@@ -60,13 +61,15 @@ export default function RootLayout() {
             </ScreenMessage>
           ) : (
             <SQLiteProvider databaseName={databaseName} onInit={migrateDatabase} onError={onDatabaseError}>
-              <PreferencesProvider>
-                <WalkSessionProvider>
-                  <Stack screenOptions={{ headerShown: false }}>
-                    <Stack.Screen name="(tabs)" />
-                  </Stack>
-                </WalkSessionProvider>
-              </PreferencesProvider>
+              <BackupProvider>
+                <PreferencesProvider>
+                  <WalkSessionProvider>
+                    <Stack screenOptions={{ headerShown: false }}>
+                      <Stack.Screen name="(tabs)" />
+                    </Stack>
+                  </WalkSessionProvider>
+                </PreferencesProvider>
+              </BackupProvider>
             </SQLiteProvider>
           )}
       </View>

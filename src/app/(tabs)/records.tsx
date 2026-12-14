@@ -1,90 +1,127 @@
-import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Link } from 'expo-router';
+import { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { readCompletedSessions } from '../../db/queries';
 import { calculateMilestones } from '../../domain/milestones';
-import { calculateWalkingRecords, type WalkingRecords } from '../../domain/records';
-import { formatDistance, formatDuration, formatSpeed, formatSteps } from '../../domain/units';
+import { recordHighlights } from '../../domain/records';
+import { formatDistance, formatDuration, formatSpeed, formatSteps, type DistanceUnit } from '../../domain/units';
 import { usePreferences } from '../../state/preferences';
 import { useFocusedQuery } from '../../state/useFocusedQuery';
-import { ChoiceControl, Page, PageHeader, Panel } from '../../ui/layout';
-import { MilestoneBoard } from '../../ui/MilestoneBoard';
+import { Icon } from '../../ui/Icon';
+import { EmptyState, Page, PageHeader, SectionHeading } from '../../ui/layout';
+import { ProgressBar } from '../../ui/MilestoneBoard';
 import { colors, fonts } from '../../ui/theme';
 
-type Period = 'session' | 'day' | 'week';
-const views = [
-  { label: 'Personal bests', value: 'bests' },
-  { label: 'Milestones', value: 'milestones' },
-] as const;
-const choices = [
-  { label: 'Session', value: 'session' },
-  { label: 'Day', value: 'day' },
-  { label: 'Week', value: 'week' },
-] as const;
-
-const records = {
-  session: [
-    ['Longest distance', 'distance'],
-    ['Most steps', 'steps'],
-    ['Longest duration', 'duration'],
-    ['Fastest average speed', 'average'],
-    ['Highest recorded speed', 'peak'],
-  ],
-  day: [['Highest total distance', 'distance'], ['Highest total steps', 'steps']],
-  week: [['Highest total distance', 'distance'], ['Highest total steps', 'steps']],
+const date = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short', year: 'numeric',
+});
+const metrics = {
+  distance: ['Farthest walk', 'distance'], steps: ['Most steps', 'steps'],
+  duration: ['Longest time', 'timer'], average: ['Fastest average', 'speed'], peak: ['Top speed', 'speed'],
 } as const;
+type Highlight = ReturnType<typeof recordHighlights>;
+type Metric = keyof typeof metrics;
+type Period = 'session' | 'day' | 'week';
 
-function readRecordValue(data: WalkingRecords, period: Period, key: keyof WalkingRecords['session']) {
-  if (key === 'distance' || key === 'steps') return data[period][key];
-  return data.session[key];
+function Bests({ period, data, unit }: { period: Period; data: Highlight; unit: DistanceUnit }) {
+  const keys: Metric[] = period === 'session' ? ['distance', 'steps', 'duration', 'average', 'peak'] : ['distance', 'steps'];
+  return (
+    <View style={styles.section}>
+      <SectionHeading>{{ session: 'Single walk', day: 'Best day', week: 'Best week' }[period]}</SectionHeading>
+      {keys.map(key => {
+        const best = key === 'distance' || key === 'steps' ? data[period][key] : data.session[key];
+        if (!best) return null;
+        const { value, id } = best;
+        const formatted = key === 'distance' ? `${formatDistance(value, unit)} ${unit}` :
+          key === 'steps' ? formatSteps(value) : key === 'duration' ? formatDuration(value) : formatSpeed(value, unit);
+        const [label, icon] = metrics[key];
+        const content = (
+          <>
+            <Icon name={icon} size={21} color={colors.accent} />
+            <View style={styles.copy}>
+              <Text style={styles.label}>{key === 'distance' && period !== 'session' ? 'Most distance' : label}</Text>
+              <Text style={styles.date}>{period === 'week' ? 'Week of ' : ''}{date.format(best.date)}</Text>
+            </View>
+            <Text style={styles.value}>{formatted}</Text>
+            {id ? <Icon name="chevron" size={12} /> : null}
+          </>
+        );
+        return id ? (
+          <Link key={key} href={{ pathname: '/walk/[id]', params: { id } }} asChild>
+            <Pressable accessibilityRole="link" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              {content}
+            </Pressable>
+          </Link>
+        ) : <View key={key} style={styles.row}>{content}</View>;
+      })}
+    </View>
+  );
 }
 
 export default function Records() {
-  const [view, setView] = useState<typeof views[number]['value']>('bests');
-  const [period, setPeriod] = useState<Period>('session');
   const { unit } = usePreferences();
   const result = useFocusedQuery(readCompletedSessions);
-  const data = useMemo(() => result.status === 'loaded' && view === 'bests' ?
-    calculateWalkingRecords(result.data) : null, [result, view]);
-  const milestones = useMemo(() => result.status === 'loaded' && view === 'milestones' ?
-    calculateMilestones(result.data) : null, [result, view]);
-
-  function formatRecord(key: keyof WalkingRecords['session']) {
-    if (!data) return '—';
-    const value = readRecordValue(data, period, key);
-    if (value === null) return '—';
-    if (key === 'distance') return `${formatDistance(value, unit)} ${unit}`;
-    if (key === 'duration') return formatDuration(value);
-    if (key === 'steps') return formatSteps(value);
-    return formatSpeed(value, unit);
-  }
-
+  const stats = useMemo(() => result.status === 'loaded' ? {
+    bests: recordHighlights(result.data), goals: calculateMilestones(result.data),
+  } : null, [result]);
+  const totals = stats?.bests.lifetime;
   return (
     <Page>
       <PageHeader title="Records" />
-      <ChoiceControl label="Records view" value={view} choices={views} onChange={setView} />
-      {result.status === 'error' ? <Text style={styles.label}>Could not read saved walks.</Text> : null}
-      {result.status === 'loading' ? <Text style={styles.label}>Loading walks…</Text> : null}
-      {milestones ? <MilestoneBoard milestones={milestones} unit={unit} /> : null}
-      {data ? (
+      {!stats || !totals ? <Text style={styles.detail}>
+        {result.status === 'error' ? 'Could not load your walks.' : 'Loading walks…'}
+      </Text> : (
         <>
-          <ChoiceControl label="Record period" value={period} choices={choices} onChange={setPeriod} />
-          <Panel>
-            {records[period].map(([label, key], index) => (
-              <View key={label} style={[styles.row, index > 0 && styles.divider]}>
-                <Text style={styles.label}>{label}</Text>
-                <Text style={styles.value}>{formatRecord(key)}</Text>
+          <View style={styles.summary}>
+            <Text style={styles.caption}>LIFETIME DISTANCE</Text>
+            <Text style={styles.number} adjustsFontSizeToFit numberOfLines={1}>
+              {formatDistance(totals.distance, unit)}<Text style={styles.unit}> {unit}</Text>
+            </Text>
+            <Text style={styles.detail}>
+              {formatSteps(totals.walks)} {totals.walks === 1 ? 'walk' : 'walks'}
+              {totals.steps !== null ? `   ·   ${formatSteps(totals.steps)} recorded steps` : ''}
+            </Text>
+          </View>
+          <Link href="/milestones" asChild>
+            <Pressable accessibilityRole="link" style={({ pressed }) => [styles.awards, pressed && styles.pressed]}>
+              <View style={styles.medal}><Icon name="medal" size={28} color={colors.accent} /></View>
+              <View style={styles.progress}>
+                <View style={styles.heading}>
+                  <Text style={styles.label}>Milestones</Text>
+                  <Text style={styles.date}>{stats.goals.unlocked} / {stats.goals.total}</Text>
+                </View>
+                <ProgressBar value={stats.goals.unlocked} total={stats.goals.total} />
               </View>
-            ))}
-          </Panel>
+              <Icon name="chevron" size={14} />
+            </Pressable>
+          </Link>
+          {totals.walks === 0 ?
+            <EmptyState icon="records" title="No personal bests yet" description="Finish a walk to set your first record." /> :
+            (['session', 'day', 'week'] as const).map(period =>
+              <Bests key={period} data={stats.bests} unit={unit} period={period} />)}
         </>
-      ) : null}
+      )}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: 57, flexDirection: 'row', alignItems: 'center', padding: 15, gap: 12 },
-  divider: { borderTopWidth: 1, borderTopColor: colors.border },
-  label: { flex: 1, color: colors.text, fontFamily: fonts.emphasis, fontSize: 15 },
-  value: { color: colors.accent, fontFamily: fonts.emphasis, fontSize: 19 },
+  summary: { gap: 2 },
+  caption: { fontFamily: fonts.emphasis, color: colors.muted, fontSize: 12, letterSpacing: 1.5 },
+  number: { fontFamily: fonts.display, color: colors.accent, fontSize: 72, letterSpacing: -1, marginTop: -7 },
+  unit: { fontSize: 32, letterSpacing: 0 },
+  detail: { fontFamily: fonts.body, color: colors.muted, fontSize: 15 },
+  awards: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16,
+    backgroundColor: colors.surface, borderRadius: 18 },
+  medal: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.accentWash },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 5 },
+  progress: { flex: 1, gap: 9 },
+  section: { gap: 5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 12 },
+  pressed: { opacity: 0.6 },
+  copy: { flex: 1, gap: 3 },
+  label: { fontFamily: fonts.emphasis, fontSize: 16, color: colors.text },
+  date: { fontFamily: fonts.body, fontSize: 13, color: colors.muted },
+  value: { fontFamily: fonts.emphasis, fontSize: 17, color: colors.text },
 });

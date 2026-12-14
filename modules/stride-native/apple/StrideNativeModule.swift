@@ -3,10 +3,33 @@ import ExpoModulesCore
 import UIKit
 
 public final class StrideNativeModule: Module {
+  private let backups = StrideBackups()
   private let sensors = StrideWalkSensors()
 
   public func definition() -> ModuleDefinition {
     Name("StrideNative")
+
+    AsyncFunction("backupStatus") { () -> [String: Any] in
+      self.backups.status()
+    }
+    AsyncFunction("chooseBackupFolder") { (promise: Promise) in
+      self.backups.pick(folder: true, presenter: self.appContext?.utilities?.currentViewController(), promise: promise)
+    }.runOnQueue(.main)
+    AsyncFunction("pickRestore") { (promise: Promise) in
+      self.backups.pick(folder: false, presenter: self.appContext?.utilities?.currentViewController(), promise: promise)
+    }.runOnQueue(.main)
+    AsyncFunction("disableBackup") {
+      self.backups.disable()
+    }
+    AsyncFunction("backupTempPath") { () throws -> String in
+      try self.backups.prepare().path
+    }
+    AsyncFunction("commitBackup") { () throws -> Bool in
+      try self.backups.commit()
+    }.runOnQueue(.global(qos: .utility))
+    AsyncFunction("clearBackupTemp") {
+      self.backups.clear()
+    }
 
     AsyncFunction("startWalkSensors") {
       UIApplication.shared.applicationState == .active && self.sensors.start()

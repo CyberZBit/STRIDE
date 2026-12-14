@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { readWalkingOverview } from '../../db/queries';
 import { formatHomeDate, getWalkingPeriods } from '../../domain/calendar';
-import { type DistanceUnit, formatDistance } from '../../domain/units';
+import { formatDuration, formatDistance } from '../../domain/units';
 import { usePreferences } from '../../state/preferences';
 import { useFocusedQuery } from '../../state/useFocusedQuery';
 import { useWalkSession } from '../../state/walkSession';
@@ -12,18 +12,18 @@ import { Icon } from '../../ui/Icon';
 import { Page, SectionHeading } from '../../ui/layout';
 import { colors, fonts } from '../../ui/theme';
 
-function Distance({ meters, unit, hero = false }: {
-  meters: number | undefined;
-  unit: DistanceUnit;
-  hero?: boolean;
-}) {
-  return (
-    <Text style={hero ? styles.heroNumber : styles.weekNumber}>
-      {meters === undefined ? '—' : (
-        <>{formatDistance(meters, unit)}<Text style={styles.unit}> {unit}</Text></>
-      )}
-    </Text>
-  );
+const dateParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Stockholm', day: 'numeric', month: 'short',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+function walkLabel(timestamp: number) {
+  const parts = dateParts.formatToParts(timestamp);
+  const part = (key: string) => parts.find(field => field.type === key)?.value;
+  const hour = Number(part('hour'));
+  const time = hour < 5 || hour >= 22 ? 'Night' : hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+  return { day: part('day'), month: part('month')?.toUpperCase(), time,
+    start: `${part('hour')}:${part('minute')}` };
 }
 
 export default function Home() {
@@ -88,57 +88,58 @@ export default function Home() {
         </View>
       </View>
 
+      <View style={styles.hero}>
+        <Text style={styles.caption}>TODAY</Text>
+        <Text style={styles.number} numberOfLines={1} adjustsFontSizeToFit>
+          {data ? formatDistance(data.todayMeters, unit) : '—'}<Text style={styles.unit}> {unit}</Text>
+        </Text>
+        <Text style={styles.week}>
+          This week   <Text style={styles.highlight}>{data ? formatDistance(data.weekMeters, unit) : '—'} {unit}</Text>
+          {data ? `   ·   ${data.weekWalks} ${data.weekWalks === 1 ? 'walk' : 'walks'}` : ''}
+        </Text>
+      </View>
+
       <View style={styles.startArea}>
         <Pressable disabled={tracking.busy || !!walk} accessibilityRole="button"
-          onPress={tracking.startOrResume} style={styles.startButton}>
-          <Icon name="walk" color={colors.accent} size={22} />
+          onPress={tracking.startOrResume} style={({ pressed }) => [styles.startButton, pressed && styles.pressed]}>
+          <Icon name="walk" color={colors.accentInk} size={23} />
           <Text style={styles.startLabel}>{tracking.busy ? 'Starting…' : 'Start walk'}</Text>
         </Pressable>
         {tracking.message ? <Text style={styles.note}>{tracking.message}</Text> : null}
       </View>
 
-      <View style={styles.summary}>
-        <View
-          accessible={false}
-          accessibilityElementsHidden
-          pointerEvents="none"
-          style={styles.track}
-        >
-          <View style={styles.trackLine} />
-          <View style={[styles.trackLine, styles.trackLineAccent]} />
-          <View style={styles.trackLine} />
-          <View style={styles.trackLine} />
+      <View>
+        <View style={styles.header}>
+          <SectionHeading>Recent walks</SectionHeading>
+          <Link href="/history" asChild>
+            <Pressable accessibilityRole="link" style={styles.all}>
+              <Text style={styles.link}>See all</Text>
+              <Icon name="arrow" color={colors.accent} size={14} />
+            </Pressable>
+          </Link>
         </View>
-        <View style={styles.today}>
-          <Text style={styles.todayLabel}>TODAY’S WALKING DISTANCE</Text>
-          <Distance meters={data?.todayMeters} unit={unit} hero />
-        </View>
-        <View style={styles.week}>
-          <View style={styles.weekLabel}>
-            <Icon name="walk" color={colors.accent} size={19} />
-            <Text style={styles.label}>This week</Text>
-          </View>
-          <Distance meters={data?.weekMeters} unit={unit} />
-        </View>
-      </View>
-
-      {overview.status === 'error' ? <Text style={styles.error}>Could not read walking totals.</Text> : null}
-
-      <View style={styles.history}>
-        <SectionHeading>Your walks</SectionHeading>
-        <Link href="/history" asChild>
-          <Pressable
-            accessibilityRole="link"
-            style={({ pressed }) => [styles.historyLink, pressed && styles.historyLinkPressed]}
-          >
-            <View style={styles.historyIcon}><Icon name="history" color={colors.accent} size={20} /></View>
-            <View style={styles.historyCopy}>
-              <Text style={styles.label}>Session history</Text>
-              <Text style={styles.note}>Review your saved walks</Text>
-            </View>
-            <Icon name="arrow" size={17} />
-          </Pressable>
-        </Link>
+        {overview.status === 'error' ? <Text style={styles.error}>Could not read your walks.</Text> : null}
+        {overview.status === 'loading' ? <Text style={styles.note}>Loading walks…</Text> : null}
+        {data?.recent.length === 0 ? <Text style={styles.note}>Your first walk will appear here when you finish it.</Text> : null}
+        {data?.recent.map(session => {
+          const label = walkLabel(session.started_at);
+          return (
+            <Link key={session.id} href={{ pathname: '/walk/[id]', params: { id: session.id } }} asChild>
+              <Pressable accessibilityRole="link" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <View style={styles.stamp}>
+                  <Text style={styles.month}>{label.month}</Text>
+                  <Text style={styles.day}>{label.day}</Text>
+                </View>
+                <View style={styles.copy}>
+                  <Text style={styles.label}>{label.time} walk</Text>
+                  <Text style={styles.note}>{label.start}  ·  {formatDuration(session.elapsed_duration)}</Text>
+                </View>
+                <Text style={styles.distance}>{formatDistance(session.walking_distance_meters, unit)} {unit}</Text>
+                <Icon name="chevron" size={13} />
+              </Pressable>
+            </Link>
+          );
+        })}
       </View>
     </Page>
   );
@@ -156,52 +157,30 @@ const styles = StyleSheet.create({
   },
   markLineShort: { height: 13, marginTop: 7 },
   wordmark: { fontFamily: fonts.display, fontSize: 35, color: colors.text, letterSpacing: 1.1 },
-  date: {
-    flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 7,
-    borderWidth: 1, borderColor: colors.border, borderRadius: 20,
-  },
-  dateLabel: { fontFamily: fonts.emphasis, fontSize: 12, color: colors.muted },
-  summary: {
-    backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 22,
-    overflow: 'hidden',
-  },
-  track: {
-    position: 'absolute', right: -38, top: -24, width: 205, height: 245, flexDirection: 'row',
-    justifyContent: 'flex-end', gap: 17, transform: [{ rotate: '27deg' }],
-  },
-  trackLine: { width: 3, height: '100%', backgroundColor: '#282529' },
-  trackLineAccent: { backgroundColor: '#52301F' },
-  today: { paddingHorizontal: 22, paddingTop: 23, paddingBottom: 19, gap: 4 },
-  todayLabel: {
-    fontFamily: fonts.emphasis, fontSize: 12, color: colors.accent, letterSpacing: 1.1,
-  },
-  heroNumber: { fontFamily: fonts.display, fontSize: 82, color: colors.text, letterSpacing: -1 },
-  unit: { fontFamily: fonts.emphasis, fontSize: 18, color: colors.muted, letterSpacing: 0 },
-  week: {
-    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10,
-    paddingHorizontal: 22, paddingVertical: 15, backgroundColor: '#1C1C1F',
-    borderTopWidth: 1, borderTopColor: colors.border,
-  },
-  weekLabel: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  weekNumber: { fontFamily: fonts.display, fontSize: 31, color: colors.text },
-  label: { fontFamily: fonts.emphasis, fontSize: 16, color: colors.text },
-  startArea: { gap: 9 },
-  startButton: {
-    minHeight: 58, padding: 13, backgroundColor: colors.accentWash, borderColor: '#58331E',
-    borderWidth: 1, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-  },
-  startLabel: { fontFamily: fonts.emphasis, fontSize: 17, color: colors.accent },
+  date: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dateLabel: { fontFamily: fonts.emphasis, fontSize: 13, color: colors.muted },
+  hero: { alignItems: 'center', paddingVertical: 8 },
+  caption: { color: colors.muted, fontFamily: fonts.emphasis, fontSize: 13, letterSpacing: 2 },
+  number: { color: colors.text, fontFamily: fonts.display, fontSize: 108, letterSpacing: -2, marginTop: -7 },
+  unit: { color: colors.accent, fontFamily: fonts.display, fontSize: 38, letterSpacing: 0 },
+  week: { fontFamily: fonts.body, fontSize: 15, color: colors.muted, marginTop: 4 },
+  highlight: { fontFamily: fonts.emphasis, color: colors.text },
+  startArea: { gap: 10 },
+  startButton: { backgroundColor: colors.accent, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'center', minHeight: 60, borderRadius: 16, gap: 9 },
+  startLabel: { fontFamily: fonts.emphasis, fontSize: 18, color: colors.accentInk },
+  pressed: { opacity: 0.65 },
+  all: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  link: { fontFamily: fonts.emphasis, fontSize: 14, color: colors.accent },
+  row: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 13,
+    borderBottomWidth: 1, borderColor: colors.border },
+  stamp: { width: 46, minHeight: 48, paddingVertical: 4, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 12, backgroundColor: colors.surface },
+  month: { fontFamily: fonts.emphasis, fontSize: 10, letterSpacing: 0.7, color: colors.accent },
+  day: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.text },
+  copy: { flex: 1, gap: 3 },
+  label: { fontFamily: fonts.emphasis, fontSize: 15, color: colors.text },
+  distance: { fontFamily: fonts.emphasis, fontSize: 16, color: colors.text },
   note: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.muted },
   error: { fontFamily: fonts.body, fontSize: 14, color: colors.danger },
-  history: { gap: 11, marginTop: 3 },
-  historyLink: {
-    flexDirection: 'row', alignItems: 'center', padding: 14, gap: 13, backgroundColor: colors.surface,
-    borderColor: colors.border, borderWidth: 1, borderRadius: 18,
-  },
-  historyLinkPressed: { backgroundColor: colors.raised },
-  historyIcon: {
-    width: 43, height: 43, borderRadius: 12, backgroundColor: colors.accentWash,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  historyCopy: { flex: 1, gap: 3 },
 });

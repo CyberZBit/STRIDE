@@ -8,6 +8,9 @@
   },
   "scripts": {
     "start": "expo start --dev-client",
+    "preview": "node scripts/preview/build.cjs --serve",
+    "preview:app": "node scripts/preview/build.cjs",
+    "check:preview": "node scripts/preview/build.cjs && node scripts/preview/check.cjs && node scripts/check-data.cjs && node scripts/walk-preview.cjs --check",
     "preview:walk": "node scripts/walk-preview.cjs",
     "typecheck": "tsc --noEmit",
     "check:ios": "expo export --platform ios --output-dir dist"

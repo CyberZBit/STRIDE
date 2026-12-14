@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STRIDE · Windows preview</title>
+<style>
+/* fonts */
+*{box-sizing:border-box;border:0 solid transparent}
+body{margin:0;background:#19191c;color:#f7f5f3;font-family:StrideBody,sans-serif}
+main{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:clamp(36px,7vw,100px);padding:16px}
+aside{width:242px}
+h1{font:46px StrideDisplay;margin:6px 0}
+small{font:12px StrideEmphasis;letter-spacing:2px;color:#ff7938}
+p{color:#bbb8b5;font-size:15px;line-height:1.55;margin:10px 0 24px}
+select,button{background:#28282d;color:inherit;font:15px StrideEmphasis;cursor:pointer}
+aside button,select{width:100%;display:block;padding:12px;border-radius:10px;margin:6px 0 16px}
+aside button{color:#ff924e;background:#34251d}
+label{color:#c1bdba;font:13px StrideEmphasis}
+#device{position:relative;flex:none}
+#phone{height:896px;width:414px;transform-origin:top left;background:#0d0d0f;position:relative;display:flex;flex-direction:column;overflow:hidden;border-radius:45px;box-shadow:0 0 0 6px #050506,0 0 0 8px #48484c,0 22px 70px #0008}
+#status{display:flex;flex:none;justify-content:space-between;padding:14px 28px 0;height:44px;font:16px StrideEmphasis;z-index:3}
+#notch{background:#050506;position:absolute;top:0;left:50%;transform:translateX(-50%);width:45%;height:30px;border-radius:0 0 20px 20px}
+#root{display:flex;flex-direction:column;flex:1;min-height:0;position:relative}
+#bar{position:absolute;height:5px;width:135px;border-radius:6px;bottom:9px;background:white;left:50%;transform:translateX(-50%);z-index:4}
+#root button{padding:0;background:transparent;text-align:left}
+#root button:active{opacity:.63}
+#root button:disabled{opacity:.55}
+#root * {scrollbar-width:none}
+@media(max-width:750px){main{flex-direction:column-reverse;padding-top:24px}aside{width:min(90vw,414px)}}
+</style></head>
+<body><main>
+<aside>
+<small>STRIDE / PREVIEW</small>
+<h1>Try the app</h1>
+<p>Explore the screens with sample walks. Start a walk to simulate movement. Your iPhone data stays untouched.</p>
+<label>Screen size<select id="size"><option value="414,896">iPhone XR · 414 × 896</option><option value="375,667">iPhone SE · 375 × 667</option><option value="393,852">iPhone · 393 × 852</option></select></label>
+<label>Walk history<select id="data"><option value="sample">Sample walks</option><option value="old">Only older walks</option><option value="empty">No walks</option></select></label>
+<button id="reset">Reset preview</button>
+<p>GPS, maps, iOS symbols and backups are simulated. No files are uploaded.</p>
+</aside>
+<div id="device"><div id="phone">
+<div id="status"><span>9:41</span><div id="notch"></div><svg width="66" height="16" viewBox="0 0 66 16" fill="white"><path d="M0 14v-4h3v4zm5 0V7h3v7zm5 0V4h3v10zm5 0V1h3v13zM21 5q9-8 18 0l-2 2q-7-6-14 0zm3 4q6-6 12 0l-2 2q-4-4-8 0zm3 3q3-3 6 0l-3 3z"/><rect x="42" y="2" width="21" height="12" rx="3" fill="none" stroke="white"/><rect x="44" y="4" width="16" height="8" rx="1"/><path d="M65 6h1v4h-1z"/></svg></div>
+<div id="root"></div><div id="bar"></div></div></div></main>
+<script>
+function fit(){
+  const [width,height]=document.querySelector('#size').value.split(',').map(Number);
+  const scale=Math.min(1,(innerWidth-52)/width,(innerHeight-52)/height);
+  Object.assign(document.querySelector('#device').style,{width:width*scale+'px',height:height*scale+'px'});
+  Object.assign(document.querySelector('#phone').style,{width:width+'px',height:height+'px',transform:'scale('+scale+')'});
+  document.querySelector('#notch').hidden=height===667;
+}
+window.addEventListener('resize',fit);
+document.querySelector('#size').onchange=fit;
+fit();
+/* bundle */
+</script></body></html>
