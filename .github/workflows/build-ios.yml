@@ -15,11 +15,12 @@ concurrency:
 jobs:
   build:
     name: Build unsigned iPhone app
-    runs-on: macos-26-intel
-    timeout-minutes: 40
+    runs-on: macos-26
+    timeout-minutes: 90
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       EXPO_NO_TELEMETRY: '1'
+      COCOAPODS_DISABLE_STATS: 'true'
 
     steps:
       - uses: actions/checkout@v7
@@ -28,14 +29,28 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-          package-manager-cache: false
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Install dependencies and check types
         run: |
-          npm ci
+          npm ci --prefer-offline
           npm run typecheck
-      - name: Generate the iOS project
+      - name: Identify the Xcode toolchain
+        id: xcode
         run: |
           xcodebuild -version
+          echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+      - name: Cache CocoaPods downloads and specs
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods/repos/trunk
+          key: pods-v1-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'modules/**/*.podspec') }}
+          restore-keys: |
+            pods-v1-${{ runner.arch }}-
+      - name: Generate the iOS project
+        run: |
           node <<'JS'
           const fs = require('node:fs');
           const config = require('./app.json');
@@ -46,6 +61,14 @@ jobs:
           ruby scripts/add-live-activity.rb
           cd ios
           pod install
+      # Reuse compiler results only. Always regenerate the project, app, widget and JS bundle.
+      - name: Cache Xcode compilation results
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/stride-cas
+          key: xcode-v1-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/Podfile.lock', 'package-lock.json', 'modules/**', 'native/**', 'scripts/add-live-activity.rb') }}
+          restore-keys: |
+            xcode-v1-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-
       - name: Compile for physical iPhones
         run: |
           xcodebuild \
@@ -55,6 +78,10 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/stride-build" \
+            -showBuildTimingSummary \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/stride-cas" \
+            COMPILATION_CACHE_KEEP_CAS_DIRECTORY=YES \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             build
