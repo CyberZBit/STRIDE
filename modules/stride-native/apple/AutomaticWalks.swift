@@ -34,7 +34,8 @@ final class AutomaticWalks: NSObject, CLLocationManagerDelegate {
     manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
     manager.distanceFilter = 8
     manager.pausesLocationUpdatesAutomatically = false
-    manager.showsBackgroundLocationIndicator = true
+    // Suppress only the optional blue indicator; iOS still enforces required indicators.
+    manager.showsBackgroundLocationIndicator = false
   }
 
   func setEnabled(_ enabled: Bool) {

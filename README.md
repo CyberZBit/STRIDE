@@ -119,7 +119,7 @@ Tap **Start walk** and grant precise location while using the app. The live map 
 
 During a walk, STRIDE presents a dedicated screen with steps, distance, elapsed time, the route, and Pause and End walk controls. Allow Motion & Fitness access for measured steps. Completed walks populate the session, day, and week records. Walks from older versions may have no step data.
 
-The iPhone Lock Screen Live Activity shows distance and elapsed time. Its controls open STRIDE to handle the action. A walk started in STRIDE continues collecting GPS fixes when you lock your iPhone, go to the Home Screen, or switch apps. iOS can show its background location indicator during recording. Manual walks checkpoint locally as progress changes (roughly every ten seconds and when paused). After interruption, the last checkpoint reopens paused. Recent steps and points since the last write may be missing.
+The iPhone Lock Screen Live Activity shows distance and elapsed time. Its controls open STRIDE to handle the action. A walk started in STRIDE continues collecting GPS fixes when you lock your iPhone, go to the Home Screen, or switch apps. With Always location permission, STRIDE does not request the optional blue background location indicator for manual or automatic recording. iOS still controls required privacy indicators, including the blue indicator for background use with When In Use permission. Manual walks checkpoint locally as progress changes (roughly every ten seconds and when paused). After interruption, the last checkpoint reopens paused. Recent steps and points since the last write may be missing.
 
 ### Automatic walks
 

@@ -26,7 +26,8 @@ final class StrideWalkSensors: NSObject, CLLocationManagerDelegate {
     manager.distanceFilter = 3
     manager.pausesLocationUpdatesAutomatically = false
     manager.allowsBackgroundLocationUpdates = true
-    manager.showsBackgroundLocationIndicator = true
+    // Suppress only the optional blue indicator; iOS still enforces required indicators.
+    manager.showsBackgroundLocationIndicator = false
     manager.startUpdatingLocation()
     return true
   }
