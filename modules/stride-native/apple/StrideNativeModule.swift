@@ -1,3 +1,4 @@
+import UserNotifications
 import ActivityKit
 import ExpoModulesCore
 import UIKit
@@ -29,6 +30,34 @@ public final class StrideNativeModule: Module {
     }.runOnQueue(.global(qos: .utility))
     AsyncFunction("clearBackupTemp") {
       self.backups.clear()
+    }
+
+    AsyncFunction("autoStatus") { () -> [String: Any] in
+      AutomaticWalks.shared.status()
+    }.runOnQueue(.main)
+    AsyncFunction("enableAuto") { (enabled: Bool) in
+      AutomaticWalks.shared.setEnabled(enabled)
+    }.runOnQueue(.main)
+    AsyncFunction("autoActivities") { (from: Double, to: Double, promise: Promise) in
+      AutomaticWalks.shared.activities(from, to, promise)
+    }.runOnQueue(.main)
+    AsyncFunction("autoSample") { (from: Double, to: Double, promise: Promise) in
+      AutomaticWalks.shared.sample(from, to, promise)
+    }.runOnQueue(.main)
+    AsyncFunction("pruneAuto") { (before: Double) in
+      AutomaticWalks.shared.prune(before)
+    }.runOnQueue(.main)
+    AsyncFunction("allowWalkAlerts") { (promise: Promise) in
+      UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        promise.resolve(granted)
+      }
+    }
+    AsyncFunction("walkAlert") { (id: String, title: String, message: String) in
+      let content = UNMutableNotificationContent()
+      content.title = title
+      content.body = message
+      let request = UNNotificationRequest(identifier: id, content: content, trigger: nil)
+      UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
 
     AsyncFunction("startWalkSensors") {

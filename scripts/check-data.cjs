@@ -41,6 +41,10 @@ function connect() {
     runAsync: async (sql,...args)=>db.prepare(sql).run(...args),
     getFirstAsync: async (sql,...args)=>db.prepare(sql).get(...args),
     getAllAsync: async (sql,...args)=>db.prepare(sql).all(...args),
+    async prepareAsync(sql) {
+      const statement = db.prepare(sql);
+      return {executeAsync: async (...args) => statement.run(...args), finalizeAsync: async () => {}};
+    },
     async withExclusiveTransactionAsync(callback){
       const tx=connect();
       try {
@@ -105,7 +109,7 @@ async function test(db) {
 }
 
 const db=connect();
-test(db).finally(()=>{
+test(db).then(()=>require("./check-automatic.cjs")(db)).finally(()=>{
   db.close();
   for(const name of fs.readdirSync(dir)) fs.unlinkSync(path.join(dir,name));
   fs.rmdirSync(dir);

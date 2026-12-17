@@ -1,6 +1,7 @@
+import { AutoRevision } from './useAutomatic';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 
 type QueryResult<Data> =
   | { status: 'loading' }
@@ -8,6 +9,7 @@ type QueryResult<Data> =
   | { status: 'error' };
 
 export function useFocusedQuery<Data>(read: (db: SQLiteDatabase) => Promise<Data>) {
+  const revision = useContext(AutoRevision);
   const db = useSQLiteContext();
   const [result, setResult] = useState<QueryResult<Data>>({ status: 'loading' });
 
@@ -23,7 +25,7 @@ export function useFocusedQuery<Data>(read: (db: SQLiteDatabase) => Promise<Data
       },
     );
     return () => { active = false; };
-  }, [db, read]));
+  }, [db, read, revision]));
 
   return result;
 }

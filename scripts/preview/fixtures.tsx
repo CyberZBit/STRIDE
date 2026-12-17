@@ -2,13 +2,16 @@ import React from 'react';
 import { getWalkingPeriods } from '../../src/domain/calendar';
 
 let sessions = [], points = {}, unit = 'km', snapshot = null, folder = false;
-let start = 0, index = 0;
+let start = 0, index = 0, since = 0;
+const settings = new Map();
 const day = 86400000;
 function coordinates(i) {
   return {latitude:59.31 + Math.sin(i/17)*.001, longitude:18.07 + (Math.cos(i/17)+Math.sin(i/6)*.18)*.002};
 }
 export function reset(mode) {
   unit = 'km';
+  since = 0;
+  settings.clear();
   snapshot = null;
   folder = false;
   points = {};
@@ -29,13 +32,13 @@ export function reset(mode) {
 export const storage = {
   db:{
     async getFirstAsync(sql,today,week,tomorrow) {
-      if(sql.includes('distance_unit')) return {value:unit};
+      if (sql.includes('FROM settings')) return {value:today==='distance_unit'?unit:settings.get(today)};
       const current=sessions.filter(s=>s.started_at>=week && s.started_at<tomorrow);
       const total = rows => rows.reduce((a,s)=>a+s.walking_distance_meters,0);
       return {todayMeters:total(current.filter(s=>s.started_at>=today)),weekMeters:total(current),weekWalks:current.length};
     },
     async getAllAsync(sql){return sql.includes('LIMIT 4')?sessions.slice(0,4):sessions.slice()},
-    async runAsync(sql,key,value){if(key==='distance_unit') unit=value},
+    async runAsync(sql,key,value){if(key==='distance_unit') unit=value; else if(key) settings.set(key,value); else if(sql.includes('manual.pending')) settings.delete('manual.pending')},
   },
   walks:{
     async newWalkId(){index=0;return String(Date.now())},
@@ -51,6 +54,10 @@ export const storage = {
   },
 };
 export const sensors = {
+  async autoStatus(){return {since,running:since>0,storageError:false}},
+  async enableAuto(on){since=on?Date.now():0},
+  async autoActivities(){return []},
+  async allowWalkAlerts(){return true},
   async setWalkActivity(){},async clearWalkActivities(){},
   async startWalkSensors(){start=Date.now();return true},
   async drainWalkLocations(){

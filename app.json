@@ -2,7 +2,7 @@
   "expo": {
     "name": "STRIDE",
     "slug": "stride",
-    "version": "0.5.1",
+    "version": "0.6.0",
     "scheme": "stride",
     "platforms": ["ios"],
     "orientation": "portrait",
@@ -15,7 +15,7 @@
       "infoPlist": {
         "NSSupportsLiveActivities": true,
         "UIBackgroundModes": ["location"],
-        "NSMotionUsageDescription": "STRIDE counts steps during the walks you record."
+        "NSMotionUsageDescription": "STRIDE detects walking and recovers steps and distance for missed walks."
       }
     },
     "plugins": [
@@ -27,7 +27,8 @@
         {
           "locationWhenInUsePermission": "Allow STRIDE to measure the distance of walks you record.",
           "locationAlwaysPermission": false,
-          "locationAlwaysAndWhenInUsePermission": false
+          "locationAlwaysAndWhenInUsePermission": "STRIDE uses location even when closed to detect walks and record their routes automatically.",
+          "motionUsagePermission": "STRIDE detects walking and recovers steps and distance for missed walks."
         }
       ]
     ]

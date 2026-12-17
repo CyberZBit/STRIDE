@@ -47,7 +47,7 @@ export function appendWalkFixes(
   return { progress, route };
 }
 
-function distanceBetween(start: WalkFix, end: WalkFix): number {
+export function distanceBetween(start: WalkFix, end: WalkFix): number {
   const radians = Math.PI / 180;
   const latitude = (end.latitude - start.latitude) * radians;
   const longitude = (end.longitude - start.longitude) * radians;

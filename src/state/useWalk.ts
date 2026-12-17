@@ -1,3 +1,4 @@
+import { readSetting, setSetting } from '../db/automatic';
 import { requireOptionalNativeModule } from 'expo';
 import * as Location from 'expo-location';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -30,7 +31,10 @@ type Segment = { startedAt: number; previousSteps: number | null };
 export function useWalk(unit: DistanceUnit, onSaved: (id: string) => void) {
   const db = useSQLiteContext();
   const [walk, setWalk] = useState<Walk | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [restoring, setRestoring] = useState(true);
+  const writes = useRef(Promise.resolve());
+  const lastWrite = useRef(0);
   const [message, setMessage] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const current = useRef<Walk | null>(null);
@@ -51,6 +55,38 @@ export function useWalk(unit: DistanceUnit, onSaved: (id: string) => void) {
     setWalk(next);
     syncActivityRef.current(next);
   }, []);
+
+  // Checkpoint manual walks separately so a terminated session comes back paused.
+  // Never count the time between the last checkpoint and the next launch.
+  useEffect(() => {
+    let cancelled = false;
+    async function restore() {
+      const raw = await readSetting(db, 'manual.pending');
+      if (!raw) return;
+      const saved = JSON.parse(raw) as Walk;
+      const done = await db.getFirstAsync("SELECT 1 FROM sessions WHERE id = ?", saved.id);
+      if (cancelled || done) return;
+      update(saved);
+      setMessage('Recovered your last checkpoint. Resume or end this walk.');
+    }
+    void restore().catch(() => {
+      if (!cancelled) setMessage('Could not read the previous walk checkpoint.');
+    }).finally(() => {
+      if (!cancelled) { setRestoring(false); setBusy(false); }
+    });
+    return () => { cancelled = true; };
+  }, [db, update]);
+
+  useEffect(() => {
+    if (!walk || restoring || walk.endedAt !== undefined) return;
+    const time = Date.now();
+    if (!walk.paused && lastWrite.current >= (walk.clock.resumedAt ?? time) && time - lastWrite.current < 10000) return;
+    lastWrite.current = time;
+    const saved: Walk = { ...walk, paused: true, progress: { ...walk.progress, lastFix: null },
+      clock: { activeMs: activeWalkTime(walk.clock, time), resumedAt: null } };
+    writes.current = writes.current.then(() => setSetting(db, 'manual.pending', JSON.stringify(saved)))
+      .catch(() => setMessage('Could not save your walk checkpoint.'));
+  }, [db, walk, restoring]);
 
   useEffect(() => {
     mounted.current = true;
@@ -162,7 +198,7 @@ export function useWalk(unit: DistanceUnit, onSaved: (id: string) => void) {
   }, [drain, hasUnfinishedWalk, readSteps, stopSegment, update]);
 
   async function startOrResume() {
-    if (working.current || segment.current || current.current?.endedAt !== undefined) return;
+    if (restoring || working.current || segment.current || current.current?.endedAt !== undefined) return;
     working.current = true;
     setBusy(true);
     setMessage(null);
@@ -232,7 +268,9 @@ export function useWalk(unit: DistanceUnit, onSaved: (id: string) => void) {
       if (!active) return;
       const completed = { ...active, paused: true, endedAt: active.endedAt ?? Math.max(active.startedAt, stoppedAt) };
       update(completed);
+      await writes.current;
       await saveWalk(db, completed);
+      await db.runAsync("DELETE FROM settings WHERE key = 'manual.pending'").catch(() => undefined);
       if (mounted.current) {
         update(null);
         onSaved(completed.id);
@@ -246,5 +284,5 @@ export function useWalk(unit: DistanceUnit, onSaved: (id: string) => void) {
   }
 
   const elapsed = walk ? activeWalkTime(walk.clock, now) : 0;
-  return { walk, elapsed, busy, message, startOrResume, pause, finish };
+  return { walk, restoring, elapsed, busy, message, startOrResume, pause, finish };
 }

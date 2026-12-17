@@ -1,3 +1,4 @@
+import { AutomaticSettings } from '../../ui/AutomaticSettings';
 import { Backups } from '../../ui/Backups';
 import Constants from 'expo-constants';
 import { StyleSheet, Text, View } from 'react-native';
@@ -17,6 +18,7 @@ export default function Settings() {
   return (
     <Page>
       <PageHeader title="Settings" />
+      <AutomaticSettings />
       <View style={styles.section}>
         <SectionHeading>Distance units</SectionHeading>
         <ChoiceControl
