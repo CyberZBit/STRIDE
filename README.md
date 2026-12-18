@@ -2,6 +2,10 @@
 
 A simple iPhone app for tracking your walks. Record your route, distance, steps and time, then look back at your progress. No account or subscription required.
 
+<p align="center">
+  <img src="docs/screenshots/home.png" width="280" alt="STRIDE Home showing today's distance, weekly total and recent walks">
+</p>
+
 ## What it does
 
 - **Manual or automatic walks** — start a walk yourself, or let STRIDE detect it.
