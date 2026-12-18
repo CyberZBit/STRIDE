@@ -10,13 +10,13 @@ function coordinates(i) {
 }
 export function reset(mode) {
   unit = 'km';
-  since = 0;
+  since = mode==='automatic' ? Date.now()-20*60000 : 0;
   settings.clear();
   snapshot = null;
   folder = false;
   points = {};
   sessions = [];
-  if (mode === 'empty') return;
+  if (mode === 'empty' || mode === 'automatic') return;
   const {today} = getWalkingPeriods(Date.now());
   [3840, 2560, 6830, 1290, 5020, 8160, 4710, 9760, 5830, 4200, 2310, 7440, 2860, 4610].forEach((distance,i)=>{
     const id = 'sample'+i;
@@ -33,6 +33,7 @@ export const storage = {
   db:{
     async getFirstAsync(sql,today,week,tomorrow) {
       if (sql.includes('FROM settings')) return {value:today==='distance_unit'?unit:settings.get(today)};
+      if(sql.includes('SELECT 1 FROM sessions')) return sessions.find(s=>s.started_at<today && s.ended_at>week)??null;
       const current=sessions.filter(s=>s.started_at>=week && s.started_at<tomorrow);
       const total = rows => rows.reduce((a,s)=>a+s.walking_distance_meters,0);
       return {todayMeters:total(current.filter(s=>s.started_at>=today)),weekMeters:total(current),weekWalks:current.length};
@@ -49,7 +50,7 @@ export const storage = {
     async saveWalk(db,walk){
       const {id,progress,route,steps,startedAt,clock}=walk;
       points[id]=route;
-      sessions.unshift({id,started_at:startedAt,walking_distance_meters:progress.distanceMeters,
+      sessions.unshift({id,started_at:startedAt,ended_at:walk.endedAt,walking_distance_meters:progress.distanceMeters,
         elapsed_duration:clock.activeMs,moving_duration:progress.movingMs,steps,
         average_speed:progress.movingMs?1000*progress.distanceMeters/progress.movingMs:0,maximum_speed:progress.maximumSpeed});
     },
@@ -58,9 +59,16 @@ export const storage = {
 export const sensors = {
   async autoStatus(){return {since,running:since>0,storageError:false}},
   async enableAuto(on){since=on?Date.now():0},
-  async autoActivities(){return []},
+  async autoActivities(){return since && Date.now()-since>=1200000 ? [{time:since,kind:'walk'}] : []},
+  async autoSample(from,to){
+    return {steps:1800, meters:1320, fixes:Array.from({length:121},(_,i)=>({
+      latitude:59.31+i*.0001,longitude:18.07,accuracy:3,timestamp:from+i*10000,speed:1.1,
+    }))};
+  },
+  async pruneAuto(){},
   async allowWalkAlerts(){return true},
-  async setWalkActivity(){},async clearWalkActivities(){},
+  async setWalkActivity(id,time,distance,paused){window.previewActivity={id,time,distance,paused}},
+  async clearWalkActivities(){window.previewActivity=null},
   async startWalkSensors(){start=Date.now();return true},
   async drainWalkLocations(){
     const fixes=[];

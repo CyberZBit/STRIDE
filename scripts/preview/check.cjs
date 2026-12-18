@@ -108,6 +108,24 @@ async function run(){
   await tap('Pause');see('Walk paused');
   await tap('Resume');see('Walk in session');
   await tap('End walk');see('Nice work!');await tap('Done');
+  for(const pause of [false,true]) {
+    fields['#data'].value='automatic';
+    fields['#data'].onchange();
+    await settle();
+    see('Walk in session');see('Fit route');
+    const id=window.previewActivity.id;
+    assert(id.startsWith('live-'));
+    if(pause) {
+      await tap('Pause');see('Walk paused');
+      assert.equal(window.previewActivity.id,id);
+      assert(window.previewActivity.paused);
+      await tap('Resume');see('Walk in session');
+    }
+    await tap('End walk');see('Nice work!');
+    assert.equal(window.previewActivity,null);
+    await tap('Done');see('Recent walks');
+    assert(!root.textContent.includes('Walk in session'));
+  }
   for(const mode of ['old','empty']) {
     fields['#data'].value=mode;
     fields['#data'].onchange();

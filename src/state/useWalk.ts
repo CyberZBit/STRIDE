@@ -5,9 +5,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { newWalkId, saveWalk } from '../db/walks';
-import type { DistanceUnit } from '../domain/units';
 import { activeWalkTime, appendWalkFixes, emptyWalk, type RoutePoint, type WalkClock, type WalkFix, type WalkProgress } from '../domain/walk';
-import { useWalkActivity } from './useWalkActivity';
 
 const sensors = requireOptionalNativeModule<{
   startWalkSensors?: () => Promise<boolean>;
@@ -28,7 +26,7 @@ type Walk = {
 
 type Segment = { startedAt: number; previousSteps: number | null };
 
-export function useWalk(unit: DistanceUnit, onSaved: (id: string) => void) {
+export function useWalk(onSaved: (id: string) => void) {
   const db = useSQLiteContext();
   const [walk, setWalk] = useState<Walk | null>(null);
   const [busy, setBusy] = useState(true);
@@ -43,17 +41,9 @@ export function useWalk(unit: DistanceUnit, onSaved: (id: string) => void) {
   const pendingDrain = useRef<Promise<boolean | undefined> | null>(null);
   const checkingSteps = useRef(false);
   const mounted = useRef(true);
-  const syncActivity = useWalkActivity(unit);
-  const syncActivityRef = useRef(syncActivity);
-  useEffect(() => {
-    syncActivityRef.current = syncActivity;
-    syncActivity(current.current);
-  }, [syncActivity]);
-
   const update = useCallback((next: Walk | null) => {
     current.current = next;
     setWalk(next);
-    syncActivityRef.current(next);
   }, []);
 
   // Checkpoint manual walks separately so a terminated session comes back paused.
@@ -148,7 +138,6 @@ export function useWalk(unit: DistanceUnit, onSaved: (id: string) => void) {
       if (!mounted.current) return;
       const time = Date.now();
       setNow(time);
-      syncActivityRef.current(current.current);
       if (working.current || pendingDrain.current || !segment.current) return;
       const pending = drain(false);
       pendingDrain.current = pending;
@@ -283,6 +272,16 @@ export function useWalk(unit: DistanceUnit, onSaved: (id: string) => void) {
     }
   }
 
+  // Once the user pauses, use the manual checkpoint and resume machinery.
+  function adoptPaused(active: Walk) {
+    if (working.current || current.current) return;
+    const time = Date.now();
+    setNow(time);
+    setMessage(null);
+    update({ ...active, paused: true, progress: { ...active.progress, lastFix: null },
+      clock: { activeMs: activeWalkTime(active.clock, time), resumedAt: null } });
+  }
+
   const elapsed = walk ? activeWalkTime(walk.clock, now) : 0;
-  return { walk, restoring, elapsed, busy, message, startOrResume, pause, finish };
+  return { adoptPaused, walk, restoring, elapsed, busy, message, startOrResume, pause, finish };
 }

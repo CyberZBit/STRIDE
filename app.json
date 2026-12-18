@@ -2,7 +2,7 @@
   "expo": {
     "name": "STRIDE",
     "slug": "stride",
-    "version": "0.7.1",
+    "version": "0.7.2",
     "scheme": "stride",
     "platforms": ["ios"],
     "orientation": "portrait",

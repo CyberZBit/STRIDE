@@ -16,7 +16,7 @@ const native = requireOptionalNativeModule<AutoSensors & {
 export const AutoRevision = createContext(0);
 const permissionHelp = 'In iPhone Settings, allow Always and Precise Location for STRIDE and enable Motion & Fitness.';
 
-export function useAutomatic(manual: boolean) {
+export function useAutomatic(manual: boolean, onSaved: (id: string) => void) {
   const db = useSQLiteContext();
   const [options, setOptions] = useState(defaults);
   const [status, setStatus] = useState<Status>({ since: 0, running: false, storageError: false });
@@ -28,13 +28,15 @@ export function useAutomatic(manual: boolean) {
   const enabled = useRef(false);
   const generation = useRef(0);
   const pending = useRef(Promise.resolve());
+  const savedCallback = useRef(onSaved);
+  savedCallback.current = onSaved;
   const lastAlert = useRef(0);
   const enqueue = useCallback((task: () => Promise<void>, message: string) => {
     pending.current = pending.current.then(task).catch(() => setError(message));
     return pending.current;
   }, []);
 
-  const scan = useCallback((finish = false) => {
+  const scan = useCallback((finish = false, takeOver?: (walk: AutoWalk) => void) => {
     if (!native?.autoStatus) return Promise.resolve();
     const epoch = generation.current;
     const cancelled = () => manualRef.current || epoch !== generation.current;
@@ -49,11 +51,24 @@ export function useAutomatic(manual: boolean) {
       if (!state.since) { setCurrent(null); return; }
       if (!state.running) { setError(permissionHelp); setCurrent(null); return; }
       const result = await reconcile(db, native, prefs, state.since, Date.now(), cancelled, finish);
-      if (!result || cancelled()) return;
+      if (cancelled()) return;
+      if (!result) {
+        if (finish || takeOver) setError('Could not read the latest movement. Please try again.');
+        return;
+      }
       setError('');
+      if (takeOver && result.current) {
+        // Serialize the handoff with scans so auto-save cannot race a pause.
+        generation.current++;
+        manualRef.current = true;
+        takeOver(result.current);
+        setCurrent(null);
+        return;
+      }
       setCurrent(result.current);
       if (result.saved.length) setRevision(v => v + 1);
       const live = result.current;
+      if (finish && result.saved.length) savedCallback.current(result.saved[result.saved.length - 1].id);
       if (live && prefs.alerts && lastAlert.current !== live.startedAt) {
         lastAlert.current = live.startedAt;
         await native.walkAlert('stride-start', 'Walk detected', 'STRIDE is recording your walk.');
@@ -72,9 +87,20 @@ export function useAutomatic(manual: boolean) {
     const listener = AppState.addEventListener('change', state => {
       if (state === 'active') void scan();
     });
-    const timer = setInterval(() => { if (enabled.current) void scan(); }, minute / 2);
-    return () => { generation.current++; listener.remove(); clearInterval(timer); };
+    return () => { generation.current++; listener.remove(); };
   }, [manual, scan]);
+
+  const live = !!current;
+  useEffect(() => {
+    if (manual || busy || !status.since) return;
+    let scanning = false;
+    const timer = setInterval(() => {
+      if (!enabled.current || scanning) return;
+      scanning = true;
+      void scan().finally(() => { scanning = false; });
+    }, live ? 5000 : minute / 2);
+    return () => clearInterval(timer);
+  }, [manual, busy, live, status.since, scan]);
 
   async function change(action: 'enable' | 'disable' | 'home' | 'alerts' | 'options' | 'finish', patch: Partial<Options> = {}) {
     if (!native?.autoStatus || busy) return;
@@ -116,5 +142,11 @@ export function useAutomatic(manual: boolean) {
     } catch { setError('Could not update automatic tracking. Check your iPhone permissions and try again.'); }
     finally { setBusy(false); }
   }
-  return { status, options, current, revision, error, busy, change, available: !!native?.autoStatus };
+  async function pause(takeOver: (walk: AutoWalk) => void) {
+    if (!current || busy || manualRef.current) return;
+    setBusy(true);
+    try { await scan(false, takeOver); }
+    finally { setBusy(false); }
+  }
+  return { status, options, current, revision, error, busy, change, pause, available: !!native?.autoStatus };
 }

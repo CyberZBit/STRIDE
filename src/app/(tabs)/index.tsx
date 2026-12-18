@@ -1,11 +1,10 @@
-import { RouteMap } from '../../ui/RouteMap';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { readWalkingOverview } from '../../db/queries';
 import { formatHomeDate, formatWalkLabel, getWalkingPeriods } from '../../domain/calendar';
-import { formatDuration, formatDistance, formatSteps } from '../../domain/units';
+import { formatDuration, formatDistance } from '../../domain/units';
 import { usePreferences } from '../../state/preferences';
 import { useFocusedQuery } from '../../state/useFocusedQuery';
 import { useWalkSession } from '../../state/walkSession';
@@ -20,7 +19,6 @@ export default function Home() {
   const [now, setNow] = useState(Date.now);
   const tracking = useWalkSession();
   const { walk, auto } = tracking;
-  const live = auto.current;
   const { today, week, tomorrow } = getWalkingPeriods(now);
   const readOverview = useCallback(
     (db: SQLiteDatabase) => readWalkingOverview(db, today, week, tomorrow),
@@ -45,7 +43,7 @@ export default function Home() {
     if (!walkSession || !walkAction || tracking.busy) return;
     const apply = () => {
       router.setParams({ walkSession: undefined, walkAction: undefined });
-      if (walkSession !== walk?.id) return;
+      if (walkSession !== walk?.id.replace(/^auto-(estimated|gps|partial)-/, 'live-')) return;
       if (walkAction === 'pause') tracking.pause();
       if (walkAction === 'resume' && walk.paused && walk.endedAt === undefined) void tracking.startOrResume();
       if (walkAction === 'end') void tracking.finish();
@@ -88,18 +86,11 @@ export default function Home() {
       </View>
 
       <View style={styles.startArea}>
-        {live ? <>
-          <SectionHeading>Automatic walk in progress</SectionHeading>
-          <Text style={styles.label}>{formatDistance(live.progress.distanceMeters, unit)} {unit}   ·   {formatSteps(live.steps)} steps   ·   {formatDuration(live.endedAt - live.startedAt)}</Text>
-          <RouteMap live route={live.route} />
-          <Pressable disabled={auto.busy} accessibilityRole="button" style={styles.startButton} onPress={() => void auto.change('finish')}>
-            <Text style={styles.startLabel}>{auto.busy ? 'Saving…' : 'End walk'}</Text>
-          </Pressable>
-        </> : <Pressable disabled={tracking.busy || !!walk} accessibilityRole="button"
+        <Pressable disabled={tracking.busy || !!walk} accessibilityRole="button"
           onPress={tracking.startOrResume} style={({ pressed }) => [styles.startButton, pressed && styles.pressed]}>
           <Icon name="walk" color={colors.accentInk} size={23} />
           <Text style={styles.startLabel}>{tracking.busy ? 'Starting…' : 'Start walk'}</Text>
-        </Pressable>}
+        </Pressable>
         {auto.status.since && auto.error ? <Text style={styles.error}>{auto.error}</Text> : null}
         {tracking.message ? <Text style={styles.note}>{tracking.message}</Text> : null}
       </View>

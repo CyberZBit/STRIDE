@@ -31,8 +31,9 @@ final class AutomaticWalks: NSObject, CLLocationManagerDelegate {
     super.init()
     manager.delegate = self
     manager.activityType = .fitness
-    manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-    manager.distanceFilter = 8
+    // Motion callbacks can be delayed while locked. Keep manual GPS quality throughout.
+    manager.desiredAccuracy = kCLLocationAccuracyBest
+    manager.distanceFilter = 3
     manager.pausesLocationUpdatesAutomatically = false
     // Suppress only the optional blue indicator; iOS still enforces required indicators.
     manager.showsBackgroundLocationIndicator = false
@@ -61,16 +62,9 @@ final class AutomaticWalks: NSObject, CLLocationManagerDelegate {
         manager.startMonitoringSignificantLocationChanges()
       }
       manager.startUpdatingLocation()
-      motion.startActivityUpdates(to: .main) { [weak self] activity in
-        guard let self, self.running, let activity else { return }
-        let walking = activity.walking && !activity.automotive && !activity.cycling
-        self.manager.desiredAccuracy = walking ? kCLLocationAccuracyBest : kCLLocationAccuracyNearestTenMeters
-        self.manager.distanceFilter = walking ? 3 : 8
-      }
     } else {
       manager.stopUpdatingLocation()
       manager.stopMonitoringSignificantLocationChanges()
-      motion.stopActivityUpdates()
     }
   }
 
