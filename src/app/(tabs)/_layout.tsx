@@ -6,7 +6,7 @@ const tabs = [
   { name: 'index', title: 'Home', icon: 'home' },
   { name: 'history', title: 'History', icon: 'history' },
   { name: 'records', title: 'Records', icon: 'records' },
-  { name: 'settings', title: 'Settings', icon: 'settings' },
+  { name: 'settings', title: 'More', icon: 'more' },
 ] as const satisfies readonly { name: string; title: string; icon: IconName }[];
 
 export default function TabLayout() {

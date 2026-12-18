@@ -59,6 +59,8 @@ const native = {
   Modal:({children})=><View style={{position:'absolute',inset:0,zIndex:2,backgroundColor:'#0d0d0f',paddingBottom:30}}>{children}</View>,
 };
 const paths = {
+  ellipsis:'M4 12h.2M12 12h.2M20 12h.2',
+  'map.fill':'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17',
   'ruler.fill':'M2 7h20v10H2zM6 7v5m4-5v3m4-3v5m4-5v3',
   'info.circle':'M12 2a10 10 0 1 0 .1 0M12 11v6m0-10v.5',
   'bell.fill':'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0',

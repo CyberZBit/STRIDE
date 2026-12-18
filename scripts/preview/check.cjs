@@ -84,23 +84,26 @@ async function run(){
   await tap('Farthest walk');see('Walk details');await tap('Done');
   await tap('Milestones');see('162 earned');
   await tap('Lifetime');await tap('Total distance');see('Locked');
-  await tap('Records');await tap('Settings');see('Stockholm time');
-  await tap('Distance units');await tap('Miles');await tap('Distance units');see('Miles');
-  await tap('Automatic walks');see('Monitoring for walks');
-  await tap('Minimum walk length');await tap('10 min');await tap('Minimum walk length');see('10 min');
+  await tap('Records');await tap('More');
+  await tap('Explored map');see('Mapped walks');await tap('Heatmap');see('10+');
+  await tap('This month');await tap('Fit all');await tap('Back');
+  await tap('Settings');see('Stockholm time');
+  await tap('Distance units');await tap('Miles');await tap('Back');see('Miles');
+  await tap('Automatic walks');await tap('Automatic walks');see('Monitoring for walks');
+  await tap('10 min');see('10 min');
   await tap('Recover missed walks');await tap('Walk notifications');
-  await tap('Home location');
+  see('Home location');
   await tap('Use current location as home');see('Forget home');
   await tap('Forget home');see('Use current location as home');
   await tap('Automatic walks');see('Detect walks automatically');
   assert(!root.textContent.includes('Minimum walk length'));
-  await tap('Weekly backups');
+  await tap('Back');await tap('Backup & restore');
   await tap('Choose backup folder');see('Backup saved');
-  await tap('Home');see('2.39 mi');
+  await tap('Back');await tap('Back');await tap('Home');see('2.39 mi');
   await tap('2.39 mi');await tap('Delete walk');
-  await tap('Settings');await tap('Restore missing walks');see('Restored 1 walk');
+  await tap('More');await tap('Settings');await tap('Backup & restore');await tap('Restore missing walks');see('Restored 1 walk');
   await tap('Restore missing walks');see('No missing walks');
-  await tap('Home');see('2.39 mi');
+  await tap('Back');await tap('Back');await tap('Home');see('2.39 mi');
   await tap('Start walk');see('Walk in session');
   await tap('Pause');see('Walk paused');
   await tap('Resume');see('Walk in session');
@@ -113,6 +116,7 @@ async function run(){
     see(mode==='old'?'3.84 km':'Your first walk');
   }
   await tap('Records');see('No personal bests');
+  await tap('More');await tap('Explored map');see('Complete a walk with GPS');
   console.log('Passed offline React preview navigation, walking, units, milestone, backup and history checks.');
 }
 run().then(()=>process.exit(0),error=>{console.error(error);process.exit(1)});

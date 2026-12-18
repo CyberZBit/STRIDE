@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { useState, type PropsWithChildren, type ReactNode } from 'react';
+import { type PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Icon } from './Icon';
 import { colors, fonts } from './theme';
@@ -51,19 +51,18 @@ export function Toggle({ checked, onChange, ...row }: Row & {
 
 type Action = { onPress: () => void; disabled?: boolean };
 
-export function ActionRow({ onPress, expanded, ...row }: Row & Action & { expanded?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ expanded, disabled: row.disabled }}
+export function ActionRow({ onPress, ...row }: Row & Action) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: row.disabled }}
     disabled={row.disabled} onPress={onPress}
     style={({ pressed }) => (pressed || row.disabled) && styles.dim}>
-    <Setting {...row} trailing={<Icon name={expanded ? 'down' : 'chevron'} size={14} color="#96969E" />} />
+    <Setting {...row} trailing={<Icon name="chevron" size={14} color="#96969E" />} />
   </Pressable>;
 }
 
-export function Disclosure({ children, ...row }: PropsWithChildren<Row>) {
-  const [open, setOpen] = useState(false);
+export function Section({ children, ...row }: PropsWithChildren<Row>) {
   return <>
-    <ActionRow {...row} expanded={open} onPress={() => setOpen(!open)} />
-    {open ? <View style={styles.options}>{children}</View> : null}
+    <Setting {...row} />
+    <View style={styles.options}>{children}</View>
   </>;
 }
 

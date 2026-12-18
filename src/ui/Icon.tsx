@@ -5,6 +5,7 @@ const symbols = {
   home: 'house.fill',
   history: 'clock.arrow.circlepath',
   records: 'trophy.fill',
+  more: 'ellipsis',
   settings: 'gearshape.fill',
   calendar: 'calendar',
   walk: 'figure.walk',

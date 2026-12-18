@@ -37,7 +37,9 @@ export const storage = {
       const total = rows => rows.reduce((a,s)=>a+s.walking_distance_meters,0);
       return {todayMeters:total(current.filter(s=>s.started_at>=today)),weekMeters:total(current),weekWalks:current.length};
     },
-    async getAllAsync(sql){return sql.includes('LIMIT 4')?sessions.slice(0,4):sessions.slice()},
+    async getAllAsync(sql,id){
+      if(sql.includes('FROM gps_points')) return (points[id]??[]).map(p=>({...p,starts_segment:Number(p.startsSegment)}));
+      return sql.includes('LIMIT 4')?sessions.slice(0,4):sessions.slice()},
     async runAsync(sql,key,value){if(key==='distance_unit') unit=value; else if(key) settings.set(key,value); else if(sql.includes('manual.pending')) settings.delete('manual.pending')},
   },
   walks:{
@@ -90,8 +92,8 @@ export const backupDB = {
 };
 export function maps({style,points,overviewRequest},css) {
   const offset = overviewRequest%2?0.86:1;
-  const route=points.map(([lat,lon,newLine],i)=>
-    (newLine||!i?'M':'L')+(180+(lon-18.07)*64000*offset)+' '+(160-(lat-59.31)*110000*offset)).join(' ');
+  const routes=[0,1,2,3,4].map(band=>points.filter(p=>(p[3]??0)===band).map(([lat,lon,newLine],i)=>
+    (newLine||!i?'M':'L')+(180+(lon-18.07)*64000*offset)+' '+(160-(lat-59.31)*110000*offset)).join(' '));
   return <svg style={css(style)} viewBox="0 0 360 310" width="100%" height="100%">
     <defs><pattern id="grid" width="54" height="78" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
       <rect width="54" height="78" fill="#192b3a"/><path d="M0 78V0H54" stroke="#394857" strokeWidth="5" fill="none"/>
@@ -99,7 +101,7 @@ export function maps({style,points,overviewRequest},css) {
     <rect x="-300" y="-300" width="1050" height="1000" fill="url(#grid)"/>
     <path d="M-50 54L50 -5L147 60L86 162L-50 110Z" fill="#154343"/>
     <path d="M-50 249Q183 180 235 299T470 380" fill="none" stroke="#12335d" strokeWidth="65"/>
-    <path d={route} fill="none" stroke="#ff7938" strokeWidth="5" strokeLinecap="round"/>
-    {points.length>0&&<circle cx={180+(points.at(-1)[1]-18.07)*64000*offset} cy={160-(points.at(-1)[0]-59.31)*110000*offset} r="7" fill="#ff7938" stroke="white" strokeWidth="2"/>}
+    {routes.map((route,i)=><path key={i} d={route} fill="none" stroke={['#FF7938','#9794FF','#FD689B','#FF843C','#FFE072'][i]} strokeWidth={4+i} strokeLinecap="round"/>)}
+    {points.length>0&&points[0].length===3&&<circle cx={180+(points.at(-1)[1]-18.07)*64000*offset} cy={160-(points.at(-1)[0]-59.31)*110000*offset} r="7" fill="#ff7938" stroke="white" strokeWidth="2"/>}
   </svg>;
 }

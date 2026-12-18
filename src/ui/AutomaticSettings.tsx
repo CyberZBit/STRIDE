@@ -1,7 +1,7 @@
 import { Alert, Linking, View } from 'react-native';
 import { useWalkSession } from '../state/walkSession';
 import { ChoiceControl } from './layout';
-import { ActionLink, Disclosure, Divider, Group, Note, Toggle } from './SettingsList';
+import { ActionLink, Section, Divider, Group, Note, Toggle } from './SettingsList';
 import { colors } from './theme';
 
 const durations = ['5', '10', '15', '20'].map(value => ({ value, label: value + ' min' }));
@@ -36,19 +36,19 @@ export function AutomaticSettings() {
       </View>
     </View>
     {enabled ? <Group>
-      <Disclosure icon="stopwatch" color="#FA950C" label="Minimum walk length" value={options.minimum + ' min'}>
+      <Section icon="stopwatch" color="#FA950C" label="Minimum walk length" value={options.minimum + ' min'}>
         <ChoiceControl label="Minimum walk length" disabled={busy} choices={durations}
           value={String(options.minimum)} onChange={value => void change('options', { minimum: Number(value) })} />
         <Note>Walks end after five minutes without walking, or sooner when you stop at home.</Note>
-      </Disclosure>
+      </Section>
       <Divider />
-      <Disclosure icon="house.fill" color="#2CB66B" label="Home location" value={options.home ? 'Saved' : 'Not set'}>
+      <Section icon="house.fill" color="#2CB66B" label="Home location" value={options.home ? 'Saved' : 'Not set'}>
         <Note>Walks can end sooner when you stop at home.</Note>
         <ActionLink label={options.home ? 'Update home to current location' : 'Use current location as home'}
           disabled={busy || !auto.available} onPress={() => void change('home')} />
         {options.home ? <ActionLink destructive label="Forget home" disabled={busy || !auto.available}
           onPress={() => void change('options', { home: undefined })} /> : null}
-      </Disclosure>
+      </Section>
       <Divider />
       <Toggle icon="clock.arrow.circlepath" color="#9559DC" label="Recover missed walks"
         detail="Motion estimates missing distance. Routes show GPS points only."

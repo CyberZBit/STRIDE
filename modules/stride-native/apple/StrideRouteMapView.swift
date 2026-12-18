@@ -43,26 +43,44 @@ final class StrideRouteMapView: ExpoView, MKMapViewDelegate {
       needsRender = false
       renderedLive = isLive
       var segments: [[CLLocationCoordinate2D]] = []
-      for point in points where point.count == 3 {
+      // Exploration rows carry a fourth value for the visit-frequency band.
+      let exploring = points.first?.count == 4
+      var bands: [Int] = []
+      for point in points where point.count == (exploring ? 4 : 3) {
         let coordinate = CLLocationCoordinate2D(latitude: point[0], longitude: point[1])
         guard CLLocationCoordinate2DIsValid(coordinate) else { continue }
-        if segments.isEmpty || point[2] == 1 { segments.append([]) }
+        if segments.isEmpty || point[2] == 1 {
+          segments.append([])
+          bands.append(exploring ? Int(point[3]) : 0)
+        }
         segments[segments.count - 1].append(coordinate)
       }
 
       map.removeOverlays(map.overlays)
       map.removeAnnotations(map.annotations)
       routeBounds = .null
-      for segment in segments {
+      var groups: [Int: [MKPolyline]] = [:]
+      for (index, segment) in segments.enumerated() {
         for coordinate in segment {
           let point = MKMapPoint(coordinate)
           routeBounds = routeBounds.union(MKMapRect(x: point.x, y: point.y, width: 1, height: 1))
         }
         if segment.count > 1 {
-          map.addOverlay(MKPolyline(coordinates: segment, count: segment.count), level: .aboveRoads)
+          let line = MKPolyline(coordinates: segment, count: segment.count)
+          if exploring {
+            groups[bands[index], default: []].append(line)
+          } else {
+            map.addOverlay(line, level: .aboveRoads)
+          }
         }
       }
-      if let start = segments.first?.first {
+      for band in groups.keys.sorted() {
+        guard let lines = groups[band] else { continue }
+        let overlay = MKMultiPolyline(lines)
+        overlay.title = String(band)
+        map.addOverlay(overlay, level: .aboveRoads)
+      }
+      if !exploring, let start = segments.first?.first {
         addMarker(at: start, title: "Start")
         if points.count > 1, let last = segments.last?.last {
           latestCoordinate = last
@@ -104,6 +122,19 @@ final class StrideRouteMapView: ExpoView, MKMapViewDelegate {
   }
 
   func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+    if let group = overlay as? MKMultiPolyline {
+      let renderer = MKMultiPolylineRenderer(multiPolyline: group)
+      let palette = [accent, UIColor(red: 0.59, green: 0.58, blue: 1, alpha: 1),
+                     UIColor(red: 0.99, green: 0.41, blue: 0.61, alpha: 1),
+                     UIColor(red: 1, green: 0.52, blue: 0.24, alpha: 1),
+                     UIColor(red: 1, green: 0.88, blue: 0.45, alpha: 1)]
+      let band = Int(group.title ?? "") ?? 0
+      renderer.strokeColor = palette.indices.contains(band) ? palette[band] : accent
+      renderer.lineWidth = band == 0 ? 3 : 4 + CGFloat(band)
+      renderer.lineCap = .round
+      renderer.lineJoin = .round
+      return renderer
+    }
     guard let route = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
     let renderer = MKPolylineRenderer(polyline: route)
     renderer.strokeColor = accent

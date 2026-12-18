@@ -84,3 +84,11 @@ export function formatHomeDate(timestamp: number): string {
 export function formatSessionDate(timestamp: number): string {
   return sessionDate.format(timestamp);
 }
+
+export function explorationDates(now: number) {
+  const { year, month } = civilTime(now);
+  return {
+    year: stockholmMidnight(new Date(Date.UTC(year, 0, 1))),
+    month: stockholmMidnight(new Date(Date.UTC(year, month - 1, 1))),
+  };
+}

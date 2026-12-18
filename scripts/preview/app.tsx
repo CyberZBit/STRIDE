@@ -13,16 +13,19 @@ import settings from '../../src/app/(tabs)/settings';
 import WalkDetails from '../../src/app/walk/[id]';
 import Milestones from '../../src/app/milestones';
 
+import Preferences from '../../src/app/preferences/[section]';
+import Explored from '../../src/app/explored';
+
 const screens = {index,history,records,settings};
 function App(){
   const [stack,setStack]=React.useState(['/']);
   const route=stack.at(-1);
   const path=route.pathname??route;
-  const router={path,screens,params:route.params??{},
+  const router={path,screens,params:route.params??{section:path.split('/')[2]},
     push:next=>setStack(old=>[...old,next]),replace:next=>setStack([next]),
     back:()=>setStack(old=>old.slice(0,-1)),canGoBack:()=>stack.length>1,setParams(){}};
   return <Router.Provider value={router}><BackupProvider><PreferencesProvider><WalkSessionProvider>
-    {path==='/walk/[id]'?<WalkDetails/>:path==='/milestones'?<Milestones/>:<Tabs/>}
+    {path.startsWith('/preferences/')?<Preferences key={path}/>:path==='/explored'?<Explored/>:path==='/walk/[id]'?<WalkDetails/>:path==='/milestones'?<Milestones/>:<Tabs/>}
   </WalkSessionProvider></PreferencesProvider></BackupProvider></Router.Provider>;
 }
 const root=createRoot(document.querySelector('#root'));
