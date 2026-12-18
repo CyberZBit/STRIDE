@@ -43,14 +43,26 @@ const Alert = {alert(title,message,buttons) {
   const answer = window.confirm(title + '\n\n' + message);
   buttons?.find(b=>answer ? b.style !== 'cancel' : b.style === 'cancel')?.onPress?.();
 }};
+function Switch({value, disabled, onValueChange, accessibilityLabel, trackColor}) {
+  return <Pressable accessibilityLabel={accessibilityLabel} disabled={disabled}
+    onPress={()=>onValueChange(!value)} style={{width:51,height:31,borderRadius:16,padding:2,
+      backgroundColor:value ? trackColor.true : '#39393D',alignItems:value?'flex-end':'flex-start'}}>
+    <View style={{width:27,height:27,borderRadius:14,backgroundColor:'#fff'}} />
+  </Pressable>;
+}
 const native = {
-  Text, View, Pressable, ScrollView, FlatList, Alert, StyleSheet:{create:s=>s},
+  Switch,
+  Text, View, Pressable, ScrollView, FlatList, Alert, StyleSheet:{create:s=>s,hairlineWidth:0.5},
   Animated:{View,Value:class { interpolate(){return 0} stopAnimation(){} setValue(){} valueOf(){return 1} }},
   AccessibilityInfo:{isReduceMotionEnabled:async()=>true},
   AppState:{currentState:'active',addEventListener:()=>({remove(){}})},
   Modal:({children})=><View style={{position:'absolute',inset:0,zIndex:2,backgroundColor:'#0d0d0f',paddingBottom:30}}>{children}</View>,
 };
 const paths = {
+  'ruler.fill':'M2 7h20v10H2zM6 7v5m4-5v3m4-3v5m4-5v3',
+  'info.circle':'M12 2a10 10 0 1 0 .1 0M12 11v6m0-10v.5',
+  'bell.fill':'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 3 4 0',
+  'arrow.counterclockwise':'M3 10a9 9 0 1 1 1 7M3 4v6h6',
   'house.fill':'M2 11L12 2l10 9M5 10v11h5v-6h4v6h5V10',
   'clock.arrow.circlepath':'M3 11a9 9 0 1 1 2 7M1 7l2 5 5-2M12 6v6l4 2',
   'trophy.fill':'M6 3h12v5c0 10-12 10-12 0ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 4v5m-5 0h10',

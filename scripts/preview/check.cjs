@@ -62,7 +62,7 @@ function see(label){
   assert(root.textContent.includes(label),'Expected '+label+' in '+root.textContent.slice(0,320));
 }
 async function tap(label){
-  const button=root.nodes.find(el=>el.tagName==='BUTTON' && el.textContent.includes(label));
+  const button=root.nodes.find(el=>el.tagName==='BUTTON' && (el.attributes['aria-label']===label || el.textContent.includes(label)));
   assert(button,'Missing '+label+' in '+root.textContent.slice(0,320));
   root.events.click({type:'click',target:button,button:0,bubbles:true,preventDefault(){},stopPropagation(){}});
   await settle();
@@ -84,11 +84,17 @@ async function run(){
   await tap('Farthest walk');see('Walk details');await tap('Done');
   await tap('Milestones');see('162 earned');
   await tap('Lifetime');await tap('Total distance');see('Locked');
-  await tap('Records');await tap('Settings');await tap('Miles');
-  await tap('Enable automatic walks');see('Monitoring for walks');
+  await tap('Records');await tap('Settings');see('Stockholm time');
+  await tap('Distance units');await tap('Miles');await tap('Distance units');see('Miles');
+  await tap('Automatic walks');see('Monitoring for walks');
+  await tap('Minimum walk length');await tap('10 min');await tap('Minimum walk length');see('10 min');
+  await tap('Recover missed walks');await tap('Walk notifications');
+  await tap('Home location');
   await tap('Use current location as home');see('Forget home');
   await tap('Forget home');see('Use current location as home');
-  await tap('Turn off automatic walks');see('Enable automatic walks');
+  await tap('Automatic walks');see('Detect walks automatically');
+  assert(!root.textContent.includes('Minimum walk length'));
+  await tap('Weekly backups');
   await tap('Choose backup folder');see('Backup saved');
   await tap('Home');see('2.39 mi');
   await tap('2.39 mi');await tap('Delete walk');
