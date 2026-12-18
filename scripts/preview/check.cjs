@@ -85,7 +85,7 @@ async function run(){
   await tap('Milestones');see('162 earned');
   await tap('Lifetime');await tap('Total distance');see('Locked');
   await tap('Records');await tap('More');
-  await tap('Explored map');see('Mapped walks');await tap('Heatmap');see('10+');
+  await tap('Explored map');see('Mapped walks');see('Areas visited');see('New this month');await tap('This year');
   await tap('This month');await tap('Fit all');await tap('Back');
   await tap('Settings');see('Stockholm time');
   await tap('Distance units');await tap('Miles');await tap('Back');see('Miles');

@@ -9,16 +9,13 @@ import { colors, fonts } from '../ui/theme';
 
 const MapView = requireNativeView<{points:number[][]; live:boolean; overviewRequest:number; style:ViewStyle}>(
   'StrideNative','StrideRouteMapView');
-const modes = [{label:'Routes',value:'routes'},{label:'Heatmap',value:'heat'}] as const;
 const periods = [{label:'All time',value:'all'},{label:'This year',value:'year'},{label:'This month',value:'month'}] as const;
-const legend = [['1','#9794FF'],['2–4','#FD689B'],['5–9','#FF843C'],['10+','#FFE072']];
 
 export default function Explored() {
   const db = useSQLiteContext();
   const [data,setData] = useState<Awaited<ReturnType<typeof readExplored>>>();
   const [failed,setFailed] = useState(false);
   const [period,setPeriod] = useState<Period>('all');
-  const [mode,setMode] = useState<'routes'|'heat'>('routes');
   const [fit,setFit] = useState(0);
   useEffect(() => {
     let cancelled = false;
@@ -26,10 +23,9 @@ export default function Explored() {
       ()=>{ if (!cancelled) setFailed(true); });
     return ()=>{ cancelled=true; };
   },[db]);
-  const view = useMemo(()=>data && project(data,period,mode==='heat'),[data,period,mode]);
+  const view = useMemo(()=>data && project(data,period),[data,period]);
   return <MorePage title="Explored map" map>
     <View style={{ paddingHorizontal:14, gap:6, paddingBottom:10 }}>
-      <ChoiceControl label="Map style" choices={modes} value={mode} onChange={setMode} />
       <ChoiceControl label="Dates" choices={periods} value={period} onChange={setPeriod} />
     </View>
     {!view || !data ? <ScreenMessage>{failed ? 'Could not load routes. Reopen the map to retry.' : 'Gathering your routes…'}</ScreenMessage>
@@ -43,10 +39,6 @@ export default function Explored() {
           </Pressable>
         </View>
         <View style={{padding:14, gap:12}}>
-          {mode==='heat' && <View style={{flexDirection:'row',justifyContent:'space-evenly'}}>
-            <Text style={{color:colors.muted}}>Walks</Text>
-            {legend.map(([label,color])=><Text key={label} style={{color}}>● {label}</Text>)}
-          </View>}
           <View style={{flexDirection:'row'}}>
             <Stat label="Mapped walks" value={view.walks} />
             <Stat label="Areas visited" value={view.areas} />

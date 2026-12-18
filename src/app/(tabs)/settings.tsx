@@ -9,7 +9,7 @@ export default function More() {
   return <MorePage title="More" root>
     <Group>
       <ActionRow icon="map.fill" color="#FF7938" label="Explored map"
-        detail="Your routes, heatmap and new ground" onPress={() => router.push('/explored')} />
+        detail="Your routes and newly explored areas" onPress={() => router.push('/explored')} />
     </Group>
     <Group>
       <ActionRow icon="gearshape.fill" color="#80838B" label="Settings"

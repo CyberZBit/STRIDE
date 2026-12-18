@@ -2,12 +2,10 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { explorationDates } from '../domain/calendar';
 
 type Fix = { latitude:number; longitude:number; starts_segment:number; transportation_flag:number };
-type Visits = { last:string; all:number; year:number; month:number };
-type Edge = { a:Fix; b:Fix; visits:Visits; latest:number };
+type Edge = { a:Fix; b:Fix; latest:number };
 export type Period = 'all' | 'year' | 'month';
 
-// Fixed Mercator grid scaled for Stockholm. Nearby tracks share a heat bin,
-// while the visible lines retain their original GPS coordinates.
+// Fixed Mercator grid scaled for Stockholm. Visible lines retain their original GPS coordinates.
 function cell(p:Fix, metres:number) {
   const scale = 6371000 * Math.cos(59.3 * Math.PI / 180) / metres;
   const x = p.longitude * Math.PI / 180;
@@ -20,7 +18,6 @@ export async function readExplored(db:SQLiteDatabase, cancelled = () => false) {
   const walks = await db.getAllAsync<{id:string; started_at:number}>(
     "SELECT id, started_at FROM sessions WHERE status='completed' ORDER BY started_at, id");
   const tiles = new Map<string,number>();
-  const heat = new Map<string,Visits>();
   const edges = new Map<string,Edge>();
   const counts = { all:0, year:0, month:0 };
   // Read one indexed session at a time to bound memory and allow cancellation.
@@ -45,20 +42,8 @@ export async function readExplored(db:SQLiteDatabase, cancelled = () => false) {
         const tile = cell(point,100);
         if (!tiles.has(tile)) tiles.set(tile,date);
       }
-      const bin = cell({ ...p, latitude:(prev.latitude+p.latitude)/2, longitude:(prev.longitude+p.longitude)/2 },20);
-      let visits = heat.get(bin);
-      if (!visits) {
-        visits = { last:'', all:0, year:0, month:0 };
-        heat.set(bin,visits);
-      }
-      if (visits.last !== walk.id) {
-        visits.last = walk.id;
-        visits.all++;
-        if (date >= dates.year) visits.year++;
-        if (date >= dates.month) visits.month++;
-      }
       const edge = key < next ? key+'|'+next : next+'|'+key;
-      edges.set(edge,{ a:prev, b:p, visits, latest:date });
+      edges.set(edge,{ a:prev, b:p, latest:date });
       prev=p;
       key=next;
     }
@@ -71,21 +56,18 @@ export async function readExplored(db:SQLiteDatabase, cancelled = () => false) {
   return { dates, edges, counts, newTiles:[...tiles.values()].filter(t=>t>=dates.month).length };
 }
 
-export function project(data:NonNullable<Awaited<ReturnType<typeof readExplored>>>, period:Period, heat:boolean) {
+export function project(data:NonNullable<Awaited<ReturnType<typeof readExplored>>>, period:Period) {
   const points:number[][] = [];
   const tiles = new Set<string>();
   let last:Fix | undefined;
-  let previousBand = -1;
-  for (const {a,b,visits,latest} of data.edges.values()) {
+  for (const {a,b,latest} of data.edges.values()) {
     if (period !== 'all' && latest < data.dates[period]) continue;
     tiles.add(cell(a,100));
     tiles.add(cell(b,100));
-    const n = visits[period];
-    const band = !heat ? 0 : n >= 10 ? 4 : n >= 5 ? 3 : n >= 2 ? 2 : 1;
-    if (a !== last || previousBand !== band) points.push([a.latitude,a.longitude,1,band]);
-    points.push([b.latitude,b.longitude,0,band]);
+    // A fourth field distinguishes the combined map from a single walk.
+    if (a !== last) points.push([a.latitude,a.longitude,1,0]);
+    points.push([b.latitude,b.longitude,0,0]);
     last=b;
-    previousBand=band;
   }
   return { points, areas:tiles.size, walks:data.counts[period] };
 }
